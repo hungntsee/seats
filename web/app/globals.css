@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* One accent and a warm neutral scale: enough to look deliberate without a
+   component library. */
+@theme {
+  --color-ink: oklch(21% 0.02 260);
+  --color-muted: oklch(50% 0.015 260);
+  --color-line: oklch(91% 0.005 260);
+  --color-surface: oklch(99% 0.003 260);
+  --color-accent: oklch(52% 0.17 258);
+  --color-accent-soft: oklch(96% 0.02 258);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
