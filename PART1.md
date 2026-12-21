@@ -1,28 +1,19 @@
 # Part 1
 
-<!--
-One thing left to check before submitting: whether "real" fits something that
-went to staging on the 16th and to main on the 18th.
--->
-
 ## 1. A time the requirements were unclear
 
-At work I'm building the AI Trading feature for TopOneLogic, a US stock app. My
-boss asked for a screen where users can copy one of our AI trading agents, and
-the whole request was three points: users set the rules like a pro trader, the
-AI runs by itself, and users see every trade and why it was made. That's a
-direction, not a specification — the decisions were all in the gaps.
-
-I didn't start coding. I used AI to research how the problem is already solved:
-standard practice for copy trading, and how comparable products handle the same
-screen — which settings they expose, which they hide, how they explain a trade.
-That turned open questions into concrete options. I built the options into
-mockups from our existing screens and went through five versions the same
-afternoon, each simpler than the last, because traders give up at a wall of
-settings. The mockups were the question itself: showing my boss a screen asks
-"is this what you meant?" far more precisely than words do. We built only once
-the fifth version was approved, and what we couldn't cover yet I wrote down as
-a known gap.
+At work I'm building the AI Trading feature for TopOneLogic, a US stock app,
+and my boss asked for a screen where users can copy one of our AI trading
+agents: users set the rules like a pro trader, the AI runs by itself, users see
+every trade and why. That's a direction, not a specification. Instead of
+coding, I used AI to research how the problem is already solved — standard
+practice for copy trading, and which settings comparable products expose, hide
+and explain. That turned open questions into concrete options, which I built
+into mockups from our existing screens: five versions in one afternoon, each
+simpler than the last, because traders give up at a wall of settings. Showing
+my boss a screen asks "is this what you meant?" far more precisely than words
+do, so we built only once the fifth version was approved. What we couldn't
+cover yet I wrote down as a known gap.
 
 ## 2. AI-generated code that was wrong or risky
 
@@ -40,39 +31,35 @@ fix: cutting an agent off mid-run hides the problem rather than solving it.
 ## 3. The fastest you shipped something real
 
 A new set of trading rules for the AI arena. We agreed on them in the afternoon
-and they had to be live before that night's US session, so I had a few hours. I
-changed only the rules, the risk limits and one bug in the risk calculation;
-anything needing new code — a partial sell at the first target, agents learning
-from past trades — I pushed to later. It went to staging that evening, and the
-next morning we checked the first night's trades before deciding what to build
-properly.
-
-The arena itself was the same instinct at a larger size. My boss gave me a week
-for it, so I split the release rather than the week: version one with the
+and they had to be live before that night's US session, so I changed only the
+rules, the risk limits and one bug in the risk calculation, and pushed anything
+needing new code to later. It went to staging that evening, and the next
+morning we checked the first night's trades before deciding what to build
+properly. The arena itself was the same instinct at a larger size: my boss gave
+me a week, so I split the release rather than the week — version one with the
 basics, live and watched for a week, then an upgrade that raised the quality of
-the analysis and of the trades, finished the flow, and added copy-agent. The
+the analysis and of the trades, finished the flow and added copy-agent. The
 smaller first version is what made the deadline real, and a week of watching
 live trades is what told us what the upgrade should contain.
 
 ## 4. Keeping quality high when AI writes a lot of code
 
-Most of it happens before any code. I write a development plan: the phases, the
-process, and what counts as done for each phase as acceptance criteria. The
-tech stack and the architecture are settled there too, and from the agreed
-architecture I write the rules and skills the agents work under — so a new
-session starts bound to that architecture and design system instead of
-inventing its own.
-
-While the code is being written, I don't let one session both write and judge.
-One builds, another session or another model reviews against those criteria.
-For UI, I approve a mockup before any code, and rules that must never break,
-like risk limits on a trading agent, live in code rather than in a prompt. I
-collect fixes, test locally, deploy once and compare against the previous
-version instead of shipping bug by bug. On my personal Phu Quoc 3D map project,
-agents had left dozens of unmerged branches, so I stopped adding features and
-did a cleanup phase first.
+Most of it happens before any code: I write a development plan with the phases,
+the process and what counts as done for each phase, and the tech stack and
+architecture are settled there too — then I turn the agreed architecture into
+the rules and skills the agents work under, so a new session starts bound to it
+instead of inventing its own. While the code is being written I don't let one
+session both write and judge: one builds, another session or another model
+reviews against those criteria. For UI I approve a mockup before any code, and
+rules that must never break, like risk limits on a trading agent, live in code
+rather than in a prompt. I collect fixes, test locally, deploy once and compare
+against the previous version instead of shipping bug by bug. On my personal Phu
+Quoc 3D map project, agents had left dozens of unmerged branches, so I stopped
+adding features and did a cleanup phase first.
 
 ## Links
+
+This submission: <https://github.com/hungntsee/seats>
 
 Portfolio: <https://nguyentienhung.website>
 

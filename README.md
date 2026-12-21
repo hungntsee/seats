@@ -7,14 +7,19 @@ and cancelling hands the seat to the next person automatically.
 
 Built as the Moviq Connect fullstack assessment.
 
-## One deliberate difference from the brief
+## Two deliberate differences from the brief
 
-Signing up holds the seat for 10 minutes and emails a 6-digit code, and the
-place only becomes real once the code is entered. That is the one extra feature
-the brief invites, and the reason is below in [The four required features, and
-the one I added](#the-four-required-features-and-the-one-i-added): without it,
-knowing somebody's address is enough to cancel their seat, and the waitlist
-fills with addresses nobody can be reached at.
+**Signing up holds the seat for 10 minutes and emails a 6-digit code**, and the
+spot only becomes real once the code is entered. Without it, knowing somebody's
+address is enough to cancel their seat, and the waitlist fills with addresses
+nobody can be reached at. The full reasoning is in [The four required features,
+and the two I added](#the-four-required-features-and-the-two-i-added).
+
+**The attendee list and the waitlist are on the organiser's event page, not the
+public one.** The brief asks the event page to show both lists; a page anyone
+with the link can open should not name the people on it. The public page shows
+counts and your own place in line, and the organiser, behind a token, sees the
+names.
 
 ## Run it
 
@@ -148,15 +153,13 @@ The brief leaves some things open. These are the calls I made.
 - **An attendee sees only their own place.** `GET /signups/{id}` answers with a
   status, a position and an expiry — no name, no address, not even their own,
   so a shared or guessed link leaks nothing.
-- **An event can have a minimum age** (16, 18 or 21), set by the organiser.
-  Attendees are asked for their age only when there is a limit, and the age is
-  stored only then. It is self-declared: the point is to ask the question and
-  record the answer, not to prove it.
+- **An age is self-declared.** Attendees are asked for one only when the event
+  has a limit, and it is stored only then.
 - **Capacity is at least 1 and fixed after creation.** Events cannot start in
   the past, and signing up and cancelling close when the event starts.
 - **Times are stored in UTC** and shown in the browser's timezone.
 
-## The four required features, and the one I added
+## The four required features, and the two I added
 
 The brief asks for four things, and all four are here: create an event with a
 name, date and capacity; an event page with the seats left, the confirmed list
@@ -164,15 +167,14 @@ and the waitlist; signup with name and email, which either takes a seat or
 joins the waitlist and tells you your position; and cancel, which hands the
 freed seat to the first person on the waitlist automatically.
 
-The two lists live on the organiser's event page, not the public one. A page
-anyone with the link can open should not name the people on it, so the public
-page shows counts and your own place, and the organiser sees the names.
+The two lists are on the organiser's event page rather than the public one, for
+the reason at the top of this file.
 
-**The extra feature is email verification: a 6-digit code, and a 10-minute hold
-while you enter it.** The brief invites one extra feature with a reason, and
-says correctness and security are both mine to own. Signup takes an email
-address and nothing proves it belongs to whoever typed it, which breaks the app
-in two ways:
+**The first extra feature is email verification: a 6-digit code, and a
+10-minute hold while you enter it.** The brief invites an extra feature with a
+reason, and says correctness and security are both mine to own. Signup takes an
+email address and nothing proves it belongs to whoever typed it, which breaks
+the app in two ways:
 
 - **Cancel is the destructive operation.** Without verification, knowing an
   address is enough to take someone's seat away. Requiring a code sent to that
@@ -192,6 +194,13 @@ rate limits, and the release-and-promote step that runs before every read and
 write. That machinery is the bulk of the seat logic, and it is the reason the
 app needs somewhere to read the codes to be tried locally — which is what
 `DEMO_SHOW_CODES` is for.
+
+**The second is a per-event minimum age**, 16, 18 or 21, set by the organiser
+and optional. A real event booking has one, and it is the smallest feature that
+exercises conditional validation end to end: the limit is public so the signup
+screen knows whether to ask, the answer is private, and only the organiser sees
+it. It is self-declared — the point is to ask the question and record the
+answer, not to prove it.
 
 ## Key decisions and trade-offs
 
@@ -400,10 +409,12 @@ its length leaks from the comparison. What follows from that:
   a browser: cross-site scripting in the organiser area would get it, which is
   one more reason accounts with httpOnly session cookies are the next step.
 - **Per-IP rate limits** on the endpoints that send mail (5 per 10 minutes) and
-  the ones that check codes (20), both with `Retry-After`. The client address is
-  read from `X-Forwarded-For` only for as many proxy hops as the operator says
-  are trustworthy (`TRUSTED_PROXY_HOPS`, 0 under compose), so nobody can fake
-  their address with a header.
+  the ones that check codes (20), both with `Retry-After`. Those are the
+  defaults in the code; `docker-compose.yml` raises them to 50 and 100 so a
+  reviewer going through every screen from one address does not rate-limit
+  themselves. The client address is read from `X-Forwarded-For` only for as many
+  proxy hops as the operator says are trustworthy (`TRUSTED_PROXY_HOPS`, 0 under
+  compose), so nobody can fake their address with a header.
 - **Secrets only ever come from the environment.** The repository holds
   `.env.example` and nothing else. The only credentials in the repo are the
   throwaway ones compose uses on your own machine.
@@ -600,11 +611,10 @@ the boxes with a Fill button. It is off by default in the code and on only in
 compose, because it also makes the cancel-request endpoint stop answering
 identically — that trade is fine on a laptop and not anywhere else.
 
-**5. Two things I added that the brief does not ask for.** A per-event minimum
+**5. One thing I added that the brief does not ask for.** A per-event minimum
 age, because a real event booking has one and it exercises the validation path
 properly: the limit is public, the answer is private, and only the organiser
-sees it. And my own name on the commits — the first ones were authored by the
-tool, and a take-home has to show who actually made the calls.
+sees it.
 
 ### What I did not take on trust
 - I ran `docker compose up` from an empty volume and went through the whole
