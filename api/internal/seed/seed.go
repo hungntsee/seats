@@ -40,7 +40,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, now time.Time, log *slog.Logge
 	full := event{
 		id:       DemoEventID,
 		title:    "Moviq Connect: product demo night",
-		startsAt: now.Add(14 * 24 * time.Hour).Truncate(time.Hour),
+		startsAt: at(now.Add(14*24*time.Hour), 7, 0),
 		capacity: 3,
 		minAge:   &eighteen,
 		people: []person{
@@ -56,7 +56,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, now time.Time, log *slog.Logge
 	open := event{
 		id:       OpenEventID,
 		title:    "Go meetup: concurrency in practice",
-		startsAt: now.Add(24 * 24 * time.Hour).Truncate(time.Hour).Add(18*time.Hour + 30*time.Minute),
+		startsAt: at(now.Add(24*24*time.Hour), 11, 30),
 		capacity: 40,
 		people:   filler(24),
 	}
@@ -126,6 +126,16 @@ func insert(ctx context.Context, pool *pgxpool.Pool, ev event, now time.Time) (b
 }
 
 func age(n int) *int { return &n }
+
+// at puts a sample event at a readable hour on its day rather than at whatever
+// minute the database happened to be created. The hours are UTC, chosen so
+// that the samples read as an afternoon and an evening across the zones this
+// is likely to be opened in: 07:00 and 11:30 UTC are 14:00 and 18:30 in
+// Ho Chi Minh City, and 08:00 and 12:30 in central Europe.
+func at(day time.Time, hour, minute int) time.Time {
+	d := day.UTC()
+	return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, time.UTC)
+}
 
 // firstNames and lastNames build the filler attendees for the roomy event. They
 // are obviously made up, and their addresses are all @example.com, which is the

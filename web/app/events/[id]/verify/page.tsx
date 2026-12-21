@@ -1,32 +1,27 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, use, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { use, useCallback, useEffect, useState } from "react";
 
 import { Body, Footer, Loading, NavBar, Screen, Steps, Title } from "@/app/components/screen";
 import { CodeInput, DemoCode } from "@/app/components/code";
 import { Button, Notice } from "@/app/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { countdown } from "@/lib/format";
-import { clearSpot, readSpot, saveSpot, type Spot } from "@/lib/spot";
+import { clearSpot, readDemoCode, readSpot, saveDemoCode, saveSpot, type Spot } from "@/lib/spot";
 
 /** Step two: the code from the email. */
 export default function VerifyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return (
-    <Suspense fallback={<Loading back={`/events/${id}/signup`} />}>
-      <Verify eventId={id} />
-    </Suspense>
-  );
+  return <Verify eventId={id} />;
 }
 
 function Verify({ eventId }: { eventId: string }) {
   const router = useRouter();
-  const search = useSearchParams();
 
   const [spot, setSpot] = useState<Spot | null | undefined>(undefined);
   const [code, setCode] = useState("");
-  const [demo, setDemo] = useState<string | undefined>(search.get("demo") ?? undefined);
+  const [demo, setDemo] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState<string | null>(null);
@@ -37,6 +32,7 @@ function Verify({ eventId }: { eventId: string }) {
   useEffect(() => {
     const found = readSpot(eventId);
     setSpot(found);
+    setDemo(readDemoCode(eventId));
     if (!found) router.replace(`/events/${eventId}/signup`);
   }, [eventId, router]);
 
@@ -54,6 +50,7 @@ function Verify({ eventId }: { eventId: string }) {
       try {
         const result = await api.verify(spot.signupId, entered);
         saveSpot(eventId, { ...spot, expiresAt: undefined });
+        saveDemoCode(eventId, undefined);
         router.push(`/events/${eventId}/ticket`);
         void result;
       } catch (e) {
@@ -64,6 +61,7 @@ function Verify({ eventId }: { eventId: string }) {
             // The ten minutes ran out while they were reading the mail. The
             // place is gone, so clear it rather than leave a dead id behind.
             clearSpot(eventId);
+            saveDemoCode(eventId, undefined);
             setProblem(`${e.message} Start again from the event page.`);
             return;
           }
@@ -88,6 +86,7 @@ function Verify({ eventId }: { eventId: string }) {
       const result = await api.resend(spot.signupId);
       setResent(result.message);
       setDemo(result.demoCode);
+      saveDemoCode(eventId, result.demoCode);
       setCode("");
     } catch (e) {
       setProblem(e instanceof ApiError ? e.message : "Asking for a new code failed. Try again.");
@@ -118,7 +117,7 @@ function Verify({ eventId }: { eventId: string }) {
           <p className="text-center text-[13px] text-muted">
             {left ? (
               <>
-                Your {spot.expiresAt ? "place" : "seat"} is kept for{" "}
+                {spot.kind === "queued" ? "Your place in line is kept for" : "Your seat is held for"}{" "}
                 <span className="font-semibold tabular-nums text-ink">{left}</span>
               </>
             ) : (
@@ -148,6 +147,7 @@ function Verify({ eventId }: { eventId: string }) {
                 // A different address means a different place: drop this one so
                 // the next signup is not refused as a duplicate of it.
                 clearSpot(eventId);
+                saveDemoCode(eventId, undefined);
                 router.push(`/events/${eventId}/signup`);
               }}
             >

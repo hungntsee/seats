@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 import { EventSummary } from "@/app/components/event-card";
 import { Body, Footer, Loading, NavBar, Screen, Steps, Title } from "@/app/components/screen";
 import { Button, Field, inputClass, Notice } from "@/app/components/ui";
-import { api, ApiError, newIdempotencyKey, type EventView } from "@/lib/api";
-import { readSpot, saveSpot, stillHeld } from "@/lib/spot";
+import { api, ApiError, type EventView } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
+import { readSpot, saveDemoCode, saveSpot, stillHeld } from "@/lib/spot";
 
 /** Step one: who you are. One screen, three fields at most, one button. */
 export default function SignupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,9 +23,9 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // One key for this attempt, so a double tap or a retried request returns the
-  // first answer instead of taking a second seat.
-  const idempotencyKey = useMemo(newIdempotencyKey, []);
+  // A double tap or a retried request returns the first answer instead of
+  // taking a second seat; correcting a rejected field starts a new attempt.
+  const keyFor = useIdempotencyKey();
 
   useEffect(() => {
     api
@@ -44,25 +45,23 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
     setFields({});
     setProblem(null);
     try {
-      const result = await api.signUp(
-        id,
-        {
-          name: name.trim(),
-          email: email.trim(),
-          ...(event.minAge ? { age: Number(age) } : {}),
-        },
-        idempotencyKey,
-      );
+      const body = {
+        name: name.trim(),
+        email: email.trim(),
+        ...(event.minAge ? { age: Number(age) } : {}),
+      };
+      const result = await api.signUp(id, body, keyFor(body));
       // Remember the place before leaving the screen: this is what lets a
       // reload during code entry come back to the right step.
       saveSpot(id, {
         signupId: result.signupId,
+        kind: result.status,
         expiresAt: result.expiresAt,
         email: email.trim(),
         name: name.trim(),
       });
-      const code = result.demoCode ? `?demo=${result.demoCode}` : "";
-      router.push(`/events/${id}/verify${code}`);
+      saveDemoCode(id, result.demoCode);
+      router.push(`/events/${id}/verify`);
     } catch (e) {
       setBusy(false);
       if (e instanceof ApiError) {

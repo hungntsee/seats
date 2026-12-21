@@ -13,6 +13,9 @@
 
 export type Spot = {
   signupId: string;
+  /** held: a seat is reserved. queued: the event was full, this is a place in
+      the line. It decides what the code screen calls the thing being kept. */
+  kind?: "held" | "queued";
   /** When an unconfirmed hold or queue entry lapses. Absent once confirmed. */
   expiresAt?: string;
   /** Kept so the cancel screen can prefill the address and the ticket can
@@ -49,6 +52,34 @@ export function clearSpot(eventId: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(key(eventId));
+  } catch {
+    // ignore
+  }
+}
+
+/* The demo code, when the API is running with DEMO_SHOW_CODES on.
+ *
+ * sessionStorage, not the URL: a code in the address bar ends up in history
+ * and in anything the address is pasted into. This way it also survives the
+ * reload that the code screen is meant to survive.
+ */
+
+const demoKey = (eventId: string) => `seats.demo.${eventId}`;
+
+export function readDemoCode(eventId: string): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return window.sessionStorage.getItem(demoKey(eventId)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveDemoCode(eventId: string, code: string | undefined): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (code) window.sessionStorage.setItem(demoKey(eventId), code);
+    else window.sessionStorage.removeItem(demoKey(eventId));
   } catch {
     // ignore
   }

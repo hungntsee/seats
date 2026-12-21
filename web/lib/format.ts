@@ -13,8 +13,11 @@ export const timeZone = () => {
   }
 };
 
+// en-GB, not the browser's locale: it puts the day before the month, which
+// is what the design asks for and what reads the same way everywhere. The
+// zone is still the reader's own, which is the part that actually matters.
 const fmt = (iso: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(undefined, options).format(new Date(iso));
+  new Intl.DateTimeFormat("en-GB", options).format(new Date(iso));
 
 /** "Monday, 4 January 2027" */
 export const longDate = (iso: string) =>

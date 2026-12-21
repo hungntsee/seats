@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import { AdminMain, AdminNav, AdminShell, AdminTitle } from "@/app/admin/nav";
 import { TokenGate, useAdminToken } from "@/app/admin/token";
 import { GroupNote, Notice, Row, Rows, SmallButton } from "@/app/components/ui";
-import { adminApi, ApiError, newIdempotencyKey } from "@/lib/api";
+import { adminApi, ApiError } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { timeZone } from "@/lib/format";
 
 /** Creating an event: title, when, how many seats, and whether there is an
@@ -24,7 +25,7 @@ export default function NewEventPage() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const idempotencyKey = useMemo(newIdempotencyKey, []);
+  const keyFor = useIdempotencyKey();
   const zone = useMemo(timeZone, []);
 
   if (token === undefined) return null;
@@ -45,11 +46,8 @@ export default function NewEventPage() {
         setBusy(false);
         return;
       }
-      const created = await adminApi.createEvent(
-        token,
-        { title: title.trim(), startsAt: startsAt.toISOString(), capacity, minAge },
-        idempotencyKey,
-      );
+      const body = { title: title.trim(), startsAt: startsAt.toISOString(), capacity, minAge };
+      const created = await adminApi.createEvent(token, body, keyFor(body));
       router.push(`/admin/events/${created.id}`);
     } catch (e) {
       setBusy(false);
