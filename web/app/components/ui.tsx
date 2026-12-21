@@ -76,9 +76,13 @@ export function Notice({ kind, children }: { kind: "error" | "info" | "success";
   );
 }
 
-/** Free hosting puts the API to sleep; say so rather than look broken. */
+/**
+ * Shown when a request is taking a while, which on a first `docker compose up`
+ * means the API is still waiting for PostgreSQL to accept connections. Better
+ * than a button that looks broken.
+ */
 export function WakingNotice() {
-  return <Notice kind="info">Starting the server, this can take up to a minute.</Notice>;
+  return <Notice kind="info">The server is still starting, this can take a moment.</Notice>;
 }
 
 export function StatusPill({ status }: { status: string }) {

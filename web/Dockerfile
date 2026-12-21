@@ -8,8 +8,9 @@ RUN npm ci
 FROM node:22-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-# Empty locally: the browser calls /api on this origin and next.config.ts
-# proxies it to the api container. On Vercel this is the API's own host.
+# Empty under compose: the browser calls /api on this origin and
+# next.config.ts proxies it to the api container. Set it only if the API is
+# hosted somewhere else.
 ARG NEXT_PUBLIC_API_BASE_URL=""
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 # Where that proxy points. Next resolves rewrites during the build and writes
