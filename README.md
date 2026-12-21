@@ -1,10 +1,20 @@
 # Seats
 
-An event signup app with limited seats: organisers create an event, attendees
-sign up with an email they have to verify, the waitlist takes over when the
-event is full, and cancelling hands the seat to the next person automatically.
+An event signup app with limited seats. There are two sides: an organiser
+creates events and sees who is coming, and anyone with the link signs up with
+an email they have to verify. The waitlist takes over when the event is full,
+and cancelling hands the seat to the next person automatically.
 
 Built as the Moviq Connect fullstack assessment.
+
+## One deliberate difference from the brief
+
+Signing up holds the seat for 10 minutes and emails a 6-digit code, and the
+place only becomes real once the code is entered. That is the one extra feature
+the brief invites, and the reason is below in [The four required features, and
+the one I added](#the-four-required-features-and-the-one-i-added): without it,
+knowing somebody's address is enough to cancel their seat, and the waitlist
+fills with addresses nobody can be reached at.
 
 ## Run it
 
@@ -14,16 +24,23 @@ You need Docker, and nothing else.
 docker compose up
 ```
 
-That brings up four containers: PostgreSQL, the API, the web app, and Mailpit,
-which catches every email the app sends so you can read the codes. No account,
-no API key, no `.env` to write first.
+That brings up three containers: PostgreSQL, the API and the web app. No
+account, no API key, no `.env` to write first.
 
-- Web: <http://localhost:3000>. The home page links to a seeded event that is
-  already full with two people waiting, so the waitlist and the promotion are
-  there to try immediately.
+- **Attendees: <http://localhost:3000>.** The home page links to two seeded
+  events — one with seats left, and one that is already full with two people
+  waiting, so the waitlist and the promotion are there to try immediately.
+- **Organiser: <http://localhost:3000/admin>.** Paste the token
+  `local-admin-token-not-for-production` (it is in `docker-compose.yml`) to
+  create events and see each event's attendees, holds and waitlist.
 - API health: <http://localhost:8080/api/v1/health>
-- **The emails, with the codes: <http://localhost:8025>** (Mailpit). Nothing
-  leaves your machine; every code the app sends lands here.
+
+There is no mail server under compose, which would mean no codes to enter, so
+compose sets `DEMO_SHOW_CODES=true`: the API also returns the code it just
+emailed, and the web app shows it in a small "Demo code" pill with a Fill
+button. Every email is written to the API's log instead of being sent. Both are
+for trying the app locally — see [Security](#security) for what the flag gives
+up, and leave it off anywhere real.
 
 The values in `docker-compose.yml` are local-only and deliberately in the file,
 so a reviewer needs nothing before `docker compose up`. `.env.example`
@@ -34,13 +51,18 @@ or `make fresh`.
 
 ### Try the interesting part in a minute
 
-1. Open the sample event: three seats, all taken, two people waiting.
-2. Sign up with any address. The event is full, so you join the queue.
-3. Read your code at <http://localhost:8025> and enter it: you are now on the
-   waitlist, and you can see your place.
-4. Cancel one of the confirmed seats: enter `an@example.com`, read the
-   cancellation code in Mailpit, enter it.
-5. The first person on the waitlist is confirmed instantly and gets an email.
+1. Open the full sample event: three seats, all taken, two people waiting.
+2. **Join the Waitlist** with any name and address. That event is 18+, so it
+   asks your age too. It is full, so you join the queue.
+3. Enter the code from the demo pill. You are on the waitlist and can see your
+   place in line.
+4. **Cancel My Spot** on one of the confirmed seats: enter `an@example.com`,
+   then the code from the pill.
+5. The first person on the waitlist is confirmed instantly and emailed. If that
+   is you, your ticket turns into a confirmed seat on its own.
+6. Or do it from the other side: sign in at `/admin`, open the event, and
+   **Remove** a confirmed attendee. Same promotion, and you can watch both
+   screens at once.
 
 ## Run the tests
 
@@ -55,16 +77,29 @@ Or point them at any PostgreSQL you like:
 cd api && TEST_DATABASE_URL='postgres://...' go test ./... -count=1
 ```
 
+And the browser test, against a running `docker compose up`:
+
+```bash
+make e2e
+```
+
 ## How it works
+
+The organiser creates the event — title, date, capacity, optionally a minimum
+age — and shares the link. From there it is four steps:
 
 1. **Sign up.** If a seat is free it is held for you for 10 minutes; if the
    event is full you join the queue. Either way a 6-digit code is emailed.
 2. **Enter the code.** A held seat becomes confirmed. A queue entry becomes
    confirmed if a seat has come free in the meantime, and otherwise joins the
    waitlist.
-3. **Cancel.** Enter your email on the event page, get a new code, enter it.
-   If that frees a seat, the first verified person on the waitlist takes it and
-   is emailed.
+3. **Your ticket.** One link shows your seat, or your place in line and how
+   many people are ahead of you. A waiting ticket turns into a confirmed seat
+   on its own when a seat comes free.
+4. **Cancel.** Enter your email on the event page, get a new code, enter it. If
+   that frees a seat, the first verified person on the waitlist takes it and is
+   emailed. The organiser can remove somebody from their event page, with the
+   same effect.
 
 A signup is in exactly one of six states:
 
@@ -81,8 +116,11 @@ A signup is in exactly one of six states:
 
 The brief leaves some things open. These are the calls I made.
 
-- **No accounts.** Anyone can create an event, and anyone with the link can see
-  it and sign up.
+- **One organiser, one shared token.** Creating events, seeing who is coming
+  and removing somebody are organiser actions behind `ADMIN_TOKEN`; attendees
+  need no account, and anyone with the link can see an event and sign up. A
+  real product would have organiser accounts; a single token is the smallest
+  thing that puts the two sides on opposite sides of a door.
 - **An email is verified with a 6-digit code.** Emails contain codes only,
   never links, so nobody is asked to click something that arrived by mail.
 - **Signing up reserves your place.** Whoever clicks first gets the seat held
@@ -96,13 +134,22 @@ The brief leaves some things open. These are the calls I made.
 - **Knowing an address is not enough to cancel.** Cancelling needs a code sent
   to that address.
 - **Asking for a cancellation code always gives the same answer**, so the
-  endpoint cannot be used to ask whether somebody signed up.
+  endpoint cannot be used to ask whether somebody signed up. (`DEMO_SHOW_CODES`
+  breaks this on purpose; it is off by default and local only.)
 - **One live signup per email per event**, case-insensitive. Cancel and you can
   sign up again, at the back of the line.
 - **The event page names nobody.** Anyone with the link can open it, so it
   shows how many places are taken and how long the queue is, not who is in it.
   The API sends no name and no address with the event, so there is nothing to
-  read out of the response either.
+  read out of the response either. The attendee list and the waitlist the brief
+  asks for are on the organiser's event page, behind the token.
+- **An attendee sees only their own place.** `GET /signups/{id}` answers with a
+  status, a position and an expiry — no name, no address, not even their own,
+  so a shared or guessed link leaks nothing.
+- **An event can have a minimum age** (16, 18 or 21), set by the organiser.
+  Attendees are asked for their age only when there is a limit, and the age is
+  stored only then. It is self-declared: the point is to ask the question and
+  record the answer, not to prove it.
 - **Capacity is at least 1 and fixed after creation.** Events cannot start in
   the past, and signing up and cancelling close when the event starts.
 - **Times are stored in UTC** and shown in the browser's timezone.
@@ -114,6 +161,10 @@ name, date and capacity; an event page with the seats left, the confirmed list
 and the waitlist; signup with name and email, which either takes a seat or
 joins the waitlist and tells you your position; and cancel, which hands the
 freed seat to the first person on the waitlist automatically.
+
+The two lists live on the organiser's event page, not the public one. A page
+anyone with the link can open should not name the people on it, so the public
+page shows counts and your own place, and the organiser sees the names.
 
 **The extra feature is email verification: a 6-digit code, and a 10-minute hold
 while you enter it.** The brief invites one extra feature with a reason, and
@@ -137,7 +188,8 @@ The cost is honest: two of the six statuses (`held`, `queued`) exist only
 because of it, along with the `otp_codes` table, the five-wrong-tries rule, the
 rate limits, and the release-and-promote step that runs before every read and
 write. That machinery is the bulk of the seat logic, and it is the reason the
-app needs a mail container to be tried locally.
+app needs somewhere to read the codes to be tried locally — which is what
+`DEMO_SHOW_CODES` is for.
 
 ## Key decisions and trade-offs
 
@@ -152,9 +204,16 @@ no package manager or shell in it.
 locks, which is exactly what a relational database is for. There is no
 document-shaped data here and nothing that needs a second datastore.
 
-**A flat structure.** One Go module with packages by feature, one web app with
-two pages. No Clean Architecture, no CQRS, no repository layer: the domain is
-small enough that an extra layer would cost a reviewer time and buy nothing.
+**A flat structure.** One Go module with packages by feature; one web app with
+a screen per step rather than one page that changes shape. No Clean
+Architecture, no CQRS, no repository layer: the domain is small enough that an
+extra layer would cost a reviewer time and buy nothing.
+
+**A screen per step.** Sign up, enter the code, and your ticket are three
+routes, not three states of one page. Each has its own URL, so a reload during
+code entry stays where it was, the back button means what it looks like it
+means, and a half-finished signup is recoverable. The web app keeps only the
+signup id in `localStorage`; everything shown comes from the API.
 
 **Hold the seat when somebody clicks, rather than first-to-verify-wins.** It is
 fairer to whoever got there first, and it means the seat count a visitor sees
@@ -200,7 +259,7 @@ Every change to an event's seats runs in one transaction that starts by locking
 that event's row:
 
 ```sql
-SELECT capacity, starts_at FROM events WHERE id = $1 FOR UPDATE;
+SELECT capacity, starts_at, min_age FROM events WHERE id = $1 FOR UPDATE;
 
 -- 1. anything past its 10 minutes goes back
 UPDATE signups SET status = 'expired', expires_at = NULL
@@ -234,13 +293,25 @@ All routes are under `/api/v1`.
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/health` | liveness, including the database |
-| `POST` | `/events` | create an event |
-| `GET` | `/events/{id}` | event, seat counts, both lists by name |
+| `GET` | `/events/{id}` | event, seat counts, queue length — no names |
 | `POST` | `/events/{id}/signups` | sign up: hold a seat or join the queue |
+| `GET` | `/signups/{id}` | your own status, place in line and expiry |
 | `POST` | `/signups/{id}/verify` | enter the code |
 | `POST` | `/signups/{id}/resend` | send a new code |
 | `POST` | `/events/{id}/cancel/request` | email a cancellation code |
 | `POST` | `/events/{id}/cancel/verify` | cancel with the code |
+
+And the organiser's, all of them requiring `Authorization: Bearer $ADMIN_TOKEN`:
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/admin/events` | every event with its counts |
+| `POST` | `/admin/events` | create an event |
+| `GET` | `/admin/events/{id}` | the event with attendees, holds and waitlist |
+| `DELETE` | `/admin/signups/{id}` | remove somebody, promoting the next in line |
+
+Creating an event is an organiser action, so there is no public
+`POST /events`.
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 document, `application/problem+json`, with a stable `code` for the client to
@@ -257,29 +328,41 @@ branch on:
 }
 ```
 
-Statuses in use: 400 (validation, bad code), 404, 409 (duplicate, event
-started, hold expired), 429 (rate limited, with `Retry-After`), 503 (database
-unreachable). `POST`s accept an `Idempotency-Key`; a replay comes back with
+Statuses in use: 400 (validation, bad code), 401 (missing or wrong organiser
+token), 404, 409 (duplicate, event started, hold expired, already removed), 429
+(rate limited, with `Retry-After`), 503 (database unreachable). `POST`s accept an `Idempotency-Key`; a replay comes back with
 `Idempotency-Replayed: true`.
 
 Quick tour with curl:
 
 ```bash
-EVENT=$(curl -s localhost:8080/api/v1/events -H 'content-type: application/json' \
+TOKEN=local-admin-token-not-for-production
+
+EVENT=$(curl -s localhost:8080/api/v1/admin/events -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
   -d '{"title":"Demo","startsAt":"2027-03-01T10:00:00Z","capacity":1}' | jq -r .id)
 
+# under compose DEMO_SHOW_CODES is on, so the code comes back with the signup
 curl -s localhost:8080/api/v1/events/$EVENT/signups -H 'content-type: application/json' \
   -H "Idempotency-Key: $(uuidgen)" -d '{"name":"Hung","email":"hung@example.com"}'
 
-# read the code at http://localhost:8025, then
 curl -s localhost:8080/api/v1/signups/<signupId>/verify -H 'content-type: application/json' \
   -d '{"code":"123456"}'
+
+# who is coming
+curl -s localhost:8080/api/v1/admin/events/$EVENT -H "authorization: Bearer $TOKEN" | jq
 ```
+
+Without `DEMO_SHOW_CODES` the code is only in the email, which lands in the
+API's log when no `SMTP_HOST` is set: `docker compose logs api | grep -A4 'mail
+not sent'`.
 
 ## Security
 
-There is no login, so the code in the mailbox is the only proof of who somebody
-is. What follows from that:
+Attendees have no login, so the code in the mailbox is the only proof of who
+somebody is. The organiser side has one: a bearer token, compared by hashing
+both sides and comparing the digests in constant time, so neither the token nor
+its length leaks from the comparison. What follows from that:
 
 - Codes are 6 digits from `crypto/rand`, stored as **HMAC-SHA256 under a server
   secret**, compared with `subtle.ConstantTimeCompare`. A leaked database alone
@@ -290,10 +373,30 @@ is. What follows from that:
   minutes from when it was asked for.
 - **Cancelling needs the code.** Knowing an address changes nothing, and the
   request endpoint answers identically for an address that signed up and one
-  that did not, so it cannot be used to enumerate attendees.
-- **The API returns no name and no address with an event.** The event view is
-  counts and positions. A page anyone with the link can open should not name
-  the people on it, and what is never sent cannot leak from the browser.
+  that did not.
+- **Signing up is the one place an address can be probed.** It answers 409
+  `duplicate_signup` for an address that already has a place, so somebody can
+  ask whether a given address signed up for a given event — one address at a
+  time, inside the signup rate limit. That is a deliberate trade: the
+  alternative is to accept the duplicate silently and leave a real person
+  unable to tell why no code arrived. It does not let anyone list attendees;
+  it answers one guess at a time.
+- **The API returns no name and no address with an event**, and none with a
+  signup either, not even your own. The public view is counts; your own view is
+  a status and a position. What is never sent cannot leak from the browser.
+  `TestEventPageNeverShowsNamesOrEmails` checks the seeded names and addresses
+  appear nowhere in the public response, and then that they *are* in the
+  organiser's.
+- **`DEMO_SHOW_CODES` is local only.** With it on, the API returns the code it
+  just emailed, which also makes the cancel-request endpoint stop answering
+  identically: it returns a code for an address that signed up and none for one
+  that did not. It defaults to off, compose turns it on so the app can be tried
+  without a mail server, and `TestDemoCodeOnlyAppearsWhenAskedFor` keeps it off
+  by default.
+- **The organiser token lives in `sessionStorage`**, so it goes when the tab
+  closes and never lands in a URL or in browser history. It is still a token in
+  a browser: cross-site scripting in the organiser area would get it, which is
+  one more reason accounts with httpOnly session cookies are the next step.
 - **Per-IP rate limits** on the endpoints that send mail (5 per 10 minutes) and
   the ones that check codes (20), both with `Retry-After`. The client address is
   read from `X-Forwarded-For` only for as many proxy hops as the operator says
@@ -349,17 +452,36 @@ oversold seats.
 | Five wrong codes release the place | Brute force has to cost something, and the seat has to come back in that same failed request. |
 | Resend extends nothing and resets nothing | Both are easy mistakes that would quietly undo the 10-minute rule and the five-try limit. |
 | Cancelling needs the code; emails are unique | No login, so this is the whole authorisation story. Also checks the uniform answer and the 409. |
-| The event page never contains an address | A public page; a leak here would be the worst bug in the app. |
+| The event page never contains a name or an address | A public page; a leak here would be the worst bug in the app. Also asserts the organiser's page does show them. |
+| Every organiser route needs the token | The only place names and addresses are returned. All four routes are checked without a header, with a wrong token and with a token that is not a bearer: 401 `unauthorized` every time, 200 only with the real one. |
+| Removing a confirmed attendee promotes the first waitlister | The organiser's version of cancel: same promotion, exactly one email to the person promoted and one to the person removed, and a second remove is a 409. |
+| Your own signup view follows the queue | Position 2 becomes 1 when the person ahead cancels, and the response carries no name, no address and no lists. |
+| The demo code only appears when it is asked for | A flag that reveals codes has to be off by default; the test also checks the code on screen is the one in the email. |
+| The age limit | The limit is public, the age is not; too young is a 400 with the organiser's wording and sends no mail; with no limit, an age sent anyway is ignored and never stored. |
 | Rate limit, Idempotency-Key, validation, closed event | The edges a reviewer will poke at. |
 | `internal/otp` unit tests | Expiry, replay, the five-try lock and the resend window are pure rules; they do not need a database and run in milliseconds. |
 
 `go test ./... -race` is clean.
 
+**One end-to-end test**, in `e2e/`, drives a real browser through the journey
+that crosses both sides and cannot be tested from either alone: the organiser
+creates a one-seat event, A takes the seat and confirms it, B joins the
+waitlist and is told they are next in line, the organiser removes A, and B's
+ticket turns into a confirmed seat on its own while a third browser sees only
+counts on the public page. `make e2e` runs it against the compose stack.
+
+`.github/workflows/ci.yml` runs gofmt, `go vet` and the integration tests
+against a PostgreSQL service container, and typechecks and builds the web app,
+on every push.
+
 ## What is not done, and what I would do next
 
-- **No organiser login.** Anybody with the link can create events and read the
-  page. With more time: an organiser account, an attendee list only they can
-  see, and the ability to change the capacity.
+- **One shared organiser token, not accounts.** `ADMIN_TOKEN` is the whole
+  organiser login: everyone who has it is the same person, there is no audit
+  trail of who removed whom, and it cannot be rotated per organiser. Real
+  accounts with sessions, and events owned by the account that made them, would
+  be the next thing I build. Capacity also still cannot be changed after
+  creation.
 - **Promotion emails wait for the next request** when they are caused by an
   expired hold. An outbox table with a retrying sender and a small sweeper
   would make them prompt and make a failed send recoverable instead of logged.
@@ -368,22 +490,24 @@ oversold seats.
 - **No cleanup of `idempotency_keys`.** A claim that is never settled is taken
   over after a minute, but finished rows are kept for ever; they need a
   periodic delete.
-- **The event page does not refresh itself.** It reloads after your own
-  actions, so somebody else taking the last seat shows up on your next click
-  rather than immediately. Polling or an event stream would fix it.
+- **Only the waitlist ticket refreshes itself**, by polling every 10 seconds
+  while the tab is visible. Everything else reloads after your own actions, so
+  somebody else taking the last seat shows up on your next click. An event
+  stream would replace the poll and cover the rest.
 - **One database role.** Migrations and the app should not share credentials;
   the app only needs data rights.
 - **Pagination.** Attendee lists are returned whole, which is fine for a few
   hundred and wrong for a few thousand.
-- **No end-to-end browser test.** The flows were checked by hand in the browser
-  and through the API; a Playwright run over sign up, verify and cancel would
-  be next.
+- **The end-to-end test covers one journey**, the promotion across both sides.
+  Signup validation, resend, the expiry and the age limit are covered by the
+  integration tests and were checked by hand in the browser, not by Playwright.
 - **No captcha.** Somebody with many real inboxes can still hold several seats.
 - **Not deployed anywhere.** It runs with one command on your machine, which is
   what the brief asks for. Putting it on a host would mean a managed
-  PostgreSQL, a real SMTP provider in place of Mailpit, `TRUSTED_PROXY_HOPS`
-  set to match the proxy in front, and `CORS_ALLOWED_ORIGINS` set to the web
-  app's origin. The settings are all there; nothing in the code would change.
+  PostgreSQL, an `SMTP_HOST` so codes are actually emailed, `DEMO_SHOW_CODES`
+  left off, a real `ADMIN_TOKEN`, `TRUSTED_PROXY_HOPS` set to match the proxy
+  in front, and `CORS_ALLOWED_ORIGINS` set to the web app's origin. The
+  settings are all there; nothing in the code would change.
 
 ## Time spent
 
@@ -438,8 +562,8 @@ by running the thing, not by reading it.
 
 ### What I did not take on trust
 - I ran `docker compose up` from an empty volume and went through the whole
-  journey by hand: sign up for the full sample event, read the code in Mailpit,
-  get waitlisted, cancel a confirmed seat, and confirm the first person on the
+  journey by hand: sign up for the full sample event, read the code, get
+  waitlisted, cancel a confirmed seat, and confirm the first person on the
   waitlist was promoted and got exactly one email.
 - Two things only showed up there: the API image pinned `golang:1.24` while
   `go.mod` asks for 1.25, so the image did not build at all, and `make explain`
