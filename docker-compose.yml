@@ -1,0 +1,75 @@
+# One command to run everything: docker compose up
+#
+# The values here are for local use only and are deliberately in the file, so a
+# reviewer needs no .env. Real secrets live in the host's environment; see
+# .env.example.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: seats
+      POSTGRES_PASSWORD: seats
+      POSTGRES_DB: seats
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seats -d seats"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Catches every mail the app sends. Open http://localhost:8025 to read the
+  # verification codes. Never expose this anywhere but your own machine.
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://seats:seats@db:5432/seats?sslmode=disable
+      OTP_SECRET: local-development-secret-not-for-production
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      SMTP_TLS: none
+      MAIL_FROM: Seats <seats@localhost>
+      PORT: 8080
+      RUN_MIGRATIONS: "true"
+      SEED_DEMO_DATA: "true"
+      TRUSTED_PROXY_HOPS: "0"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Empty: the browser calls /api on the web origin and next.config.ts
+        # rewrites it to the api container, so there is no CORS to configure.
+        NEXT_PUBLIC_API_BASE_URL: ""
+    environment:
+      API_ORIGIN: http://api:8080
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
