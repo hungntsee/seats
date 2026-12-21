@@ -21,7 +21,8 @@ type Config struct {
 	OTPTTL       time.Duration
 	MaxAttempts  int
 	ResendEvery  time.Duration
-	RateLimit    int
+	RateLimit    int // endpoints that send mail
+	RateCode     int // endpoints that check a code
 	RateWindow   time.Duration
 	ProxyHops    int
 	AllowOrigins []string
@@ -48,6 +49,7 @@ func Load() (Config, error) {
 		MaxAttempts:  envInt("OTP_MAX_ATTEMPTS", 5),
 		ResendEvery:  envDuration("OTP_RESEND_EVERY", time.Minute),
 		RateLimit:    envInt("RATE_LIMIT_REQUESTS", 5),
+		RateCode:     envInt("RATE_LIMIT_CODE_REQUESTS", 20),
 		RateWindow:   envDuration("RATE_LIMIT_WINDOW", 10*time.Minute),
 		ProxyHops:    envInt("TRUSTED_PROXY_HOPS", 0),
 		AllowOrigins: splitList(env("CORS_ALLOWED_ORIGINS", "")),

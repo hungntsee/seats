@@ -107,11 +107,20 @@ func (rl *rateLimiter) allow(key string) (bool, time.Duration) {
 	return true, 0
 }
 
-// limit guards the endpoints that send mail or check codes.
-func (s *Server) limit(bucket string, next http.HandlerFunc) http.HandlerFunc {
+// limitMail guards the endpoints that send an email.
+func (s *Server) limitMail(bucket string, next http.HandlerFunc) http.HandlerFunc {
+	return s.limitWith(s.mailLimiter, bucket, next)
+}
+
+// limitCode guards the endpoints that check a code.
+func (s *Server) limitCode(bucket string, next http.HandlerFunc) http.HandlerFunc {
+	return s.limitWith(s.codeLimiter, bucket, next)
+}
+
+func (s *Server) limitWith(limiter *rateLimiter, bucket string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key := bucket + "|" + clientIP(r, s.proxyHops)
-		if ok, retry := s.limiter.allow(key); !ok {
+		if ok, retry := limiter.allow(key); !ok {
 			writeProblem(w, r, http.StatusTooManyRequests, "rate_limited",
 				"Too many requests from your network. Try again shortly.", nil, retry)
 			return
