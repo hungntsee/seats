@@ -19,12 +19,11 @@ building](#what-the-brief-asked-for-and-the-two-i-added).
 **The attendee list and the waitlist are on the organiser's page, not the public
 event page.** The brief asks the event page to show both lists, and a page
 anyone with the link can open should not name the people on it. So the public
-page shows counts and your own place in line, and both lists — every name and
-address, who is holding a seat, who is waiting and in what order — are at
-`/admin/events/{id}`, one door further in: open
-<http://localhost:3000/admin>, paste the organiser token from
-[Run it](#run-it), and click the event. Nothing the brief asks for is missing;
-it is behind the token.
+page shows the seat counts and, for whoever is signed up, their own place in
+line; the two lists — every name and address, who is holding a seat, who is
+waiting and in what order — are in the organiser area at `/admin/events/{id}`,
+which needs the organiser token: open <http://localhost:3000/admin>, paste the
+token from [Run it](#run-it), and click the event.
 
 ## Run it
 
@@ -141,8 +140,9 @@ the public one, for the reason at the top of this file.
 **The first extra feature is email verification: a 6-digit code, and a 10-minute
 hold while you enter it.** The brief invites one extra feature with a reason,
 and says correctness and security are both mine to own. Nothing proves the
-address belongs to whoever typed it, which breaks the app twice over. Cancel is the destructive operation, so
-without verification, knowing an address is enough to take somebody's seat away;
+address belongs to whoever typed it, which breaks the app twice over. Cancel is
+the destructive operation, so without verification, knowing an address is enough
+to take somebody's seat away;
 and promotion is automatic and silent, so an unverified waitlist spends seats on
 typos and on people who never hear about it. The hold is what makes verification
 safe to require: clicking reserves the seat, so a slow mail server cannot cost
@@ -160,11 +160,18 @@ prove it.
 
 ## Key decisions and trade-offs
 
-- **Go rather than .NET.** The job description prefers Go, and this problem —
-  one row lock, one partial unique index, a handful of endpoints — is the same
-  shape in either. The standard library covers the routing, the SMTP client and
-  the crypto, so the dependency list is one line: `pgx`. The API image is a
-  static binary on `scratch`, 15 MB, with no shell in it.
+- **Go rather than .NET.** I am more experienced with .NET, and chose Go here
+  because this API is small and its correctness rests on PostgreSQL transactions
+  and row locking rather than on anything the framework provides: `net/http` and
+  the `crypto` packages cover the routing and the OTP work without one. `pgx` is
+  the only direct third-party dependency (`go.mod` carries five indirect ones),
+  and with CGO disabled the API builds as a static binary that ships in a
+  `scratch` image holding only that binary and a CA bundle — about 11 MB of
+  files, around 4 MB to pull — with no shell in it. Mail here is plain-text
+  SMTP, which `net/smtp` covers, though that package is feature-frozen and I
+  would reach for a library if the email side grew. I am not claiming Go is
+  faster than .NET for this: .NET could implement the same locking model, and
+  Native AOT produces compact images too.
 - **PostgreSQL only, no Redis or queue.** Seat holds need transactions and row
   locks, which is exactly what a relational database is for.
 - **A flat structure.** One Go module with packages by feature. No Clean
@@ -276,6 +283,14 @@ push.
   `TRUSTED_PROXY_HOPS` set to match the proxy in front, and
   `CORS_ALLOWED_ORIGINS` set to the web app's origin. The settings are all
   there; nothing in the code would change.
+
+## Time spent
+
+| Phase | Actual |
+| --- | --- |
+| Requirements, tech stack and implementation plan | 45 min |
+| Implementation and product review | 2 h |
+| **Total** | **about 2 h 45 min** |
 
 ## AI usage notes
 

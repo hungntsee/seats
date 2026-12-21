@@ -14,8 +14,8 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
 FROM scratch
-# For TLS to an SMTP provider. Mailpit locally needs none, but an image that
-# cannot verify a certificate is a trap for whoever deploys this later.
+# For TLS to an SMTP provider. Nothing sends mail under compose, but an image
+# that cannot verify a certificate is a trap for whoever deploys this later.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/api /api
 # Numeric, because scratch has no /etc/passwd: the API never runs as root.
