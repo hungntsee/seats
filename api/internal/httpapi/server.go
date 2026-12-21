@@ -15,11 +15,16 @@ import (
 
 // Server wires the HTTP routes to the seat service.
 type Server struct {
-	svc          *seats.Service
-	pool         *pgxpool.Pool
-	clock        clock.Clock
-	log          *slog.Logger
-	limiter      *rateLimiter
+	svc   *seats.Service
+	pool  *pgxpool.Pool
+	clock clock.Clock
+	log   *slog.Logger
+	// Two limiters: sending mail is the expensive, abusable action, so it is
+	// held to a few per window. Checking a code is cheap and a person may
+	// reasonably mistype, and brute force is already capped at five tries per
+	// signup, so that one is looser.
+	mailLimiter  *rateLimiter
+	codeLimiter  *rateLimiter
 	proxyHops    int
 	allowOrigins []string
 }
@@ -30,7 +35,8 @@ func NewServer(svc *seats.Service, pool *pgxpool.Pool, c clock.Clock, cfg config
 		pool:         pool,
 		clock:        c,
 		log:          log,
-		limiter:      newRateLimiter(cfg.RateLimit, cfg.RateWindow, c),
+		mailLimiter:  newRateLimiter(cfg.RateLimit, cfg.RateWindow, c),
+		codeLimiter:  newRateLimiter(codeLimit(cfg), cfg.RateWindow, c),
 		proxyHops:    cfg.ProxyHops,
 		allowOrigins: cfg.AllowOrigins,
 	}
@@ -48,11 +54,11 @@ func (s *Server) Handler() http.Handler {
 
 	// The endpoints that send mail or check codes are rate limited per client
 	// address, and are the ones worth retrying safely with an Idempotency-Key.
-	mux.HandleFunc("POST /api/v1/events/{eventId}/signups", s.limit("signup", s.withIdempotency(s.submit)))
-	mux.HandleFunc("POST /api/v1/signups/{signupId}/verify", s.limit("code", s.withIdempotency(s.verify)))
-	mux.HandleFunc("POST /api/v1/signups/{signupId}/resend", s.limit("code", s.withIdempotency(s.resend)))
-	mux.HandleFunc("POST /api/v1/events/{eventId}/cancel/request", s.limit("cancel", s.withIdempotency(s.cancelRequest)))
-	mux.HandleFunc("POST /api/v1/events/{eventId}/cancel/verify", s.limit("code", s.withIdempotency(s.cancelVerify)))
+	mux.HandleFunc("POST /api/v1/events/{eventId}/signups", s.limitMail("signup", s.withIdempotency(s.submit)))
+	mux.HandleFunc("POST /api/v1/signups/{signupId}/verify", s.limitCode("verify", s.withIdempotency(s.verify)))
+	mux.HandleFunc("POST /api/v1/signups/{signupId}/resend", s.limitMail("resend", s.withIdempotency(s.resend)))
+	mux.HandleFunc("POST /api/v1/events/{eventId}/cancel/request", s.limitMail("cancel", s.withIdempotency(s.cancelRequest)))
+	mux.HandleFunc("POST /api/v1/events/{eventId}/cancel/verify", s.limitCode("cancel-verify", s.withIdempotency(s.cancelVerify)))
 
 	mux.HandleFunc("/", s.notFound)
 
@@ -62,6 +68,18 @@ func (s *Server) Handler() http.Handler {
 	h = s.withRequestLog(h)
 	h = s.withRecover(h)
 	return h
+}
+
+// codeLimit defaults the code bucket to four times the mail bucket when it is
+// not configured, and keeps 0 (unlimited, used by tests) as 0.
+func codeLimit(cfg config.Config) int {
+	if cfg.RateCode > 0 {
+		return cfg.RateCode
+	}
+	if cfg.RateLimit <= 0 {
+		return 0
+	}
+	return cfg.RateLimit * 4
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
