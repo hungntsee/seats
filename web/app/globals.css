@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+/* The look is Apple's, built from first principles rather than from their
+   assets: system fonts, one accent, a grouped grey background, white cards
+   with hairline separators, and 44px as the smallest thing a thumb has to
+   hit. Every value below is a token, so the two sides of the app cannot
+   drift apart. */
+
+:root {
+  /* Backgrounds */
+  --bg: #f2f2f7;            /* the grouped grey everything sits on */
+  --surface: #ffffff;       /* cards and grouped lists */
+  --fill: rgba(120, 120, 128, 0.12); /* inputs, secondary buttons, chips */
+  --separator: rgba(60, 60, 67, 0.14);
+
+  /* Text */
+  --label: #1c1c1e;
+  --label-2: rgba(60, 60, 67, 0.72); /* sublines, captions */
+  --label-3: rgba(60, 60, 67, 0.45); /* chevrons, past events */
+
+  /* One accent, used for every action and nothing else */
+  --tint: #0a6cff;
+  --tint-hover: #0052cc;
+  --tint-soft: rgba(10, 108, 255, 0.08);
+  --on-tint: #ffffff;
+
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.1);
+
+  /* Translucent nav bars */
+  --material: rgba(255, 255, 255, 0.72);
+  --material-grouped: rgba(242, 242, 247, 0.8);
+  --blur: saturate(180%) blur(20px);
+
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur: 240ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --fill: rgba(120, 120, 128, 0.24);
+    --separator: rgba(84, 84, 88, 0.6);
+
+    --label: #f2f2f7;
+    --label-2: rgba(235, 235, 245, 0.6);
+    --label-3: rgba(235, 235, 245, 0.3);
+
+    --tint: #0a84ff;
+    --tint-hover: #409cff;
+    --tint-soft: rgba(10, 132, 255, 0.16);
+
+    --danger: #ff453a;
+    --danger-soft: rgba(255, 69, 58, 0.18);
+
+    --material: rgba(28, 28, 30, 0.72);
+    --material-grouped: rgba(0, 0, 0, 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-line: var(--separator);
+  --color-ink: var(--label);
+  --color-muted: var(--label-2);
+  --color-faint: var(--label-3);
+  --color-accent: var(--tint);
+  --color-accent-soft: var(--tint-soft);
+  --color-on-accent: var(--on-tint);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  /* Three radii, each with one job: fields and grouped lists, buttons,
+     and the big cards (a ticket, an event banner). */
+  --radius-field: 12px;
+  --radius-button: 14px;
+  --radius-card: 22px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  background: var(--bg);
+  color: var(--label);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--label);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A translucent bar that the content scrolls under. */
+.material {
+  background: var(--material);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+
+.material-grouped {
+  background: var(--material-grouped);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .material,
+  .material-grouped {
+    background: var(--surface);
+  }
+}
+
+/* A grouped list: white block, hairlines between the rows and not around
+   them, inset from the left the way iOS insets them. */
+.rows > * + * {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* Buttons and rows dip when pressed instead of flashing a hover colour. */
+.press {
+  transition: transform var(--dur) var(--ease-spring), opacity var(--dur) var(--ease-spring);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Hide the number input's spinners: the capacity field has its own stepper. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise var(--dur) var(--ease-spring);
+}
