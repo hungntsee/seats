@@ -329,7 +329,12 @@ oversold seats.
   would make them prompt and make a failed send recoverable instead of logged.
 - **The rate limiter is per instance**, in memory. With more than one instance
   it would need to be shared, or moved to the gateway.
-- **No cleanup of `idempotency_keys`.** It needs a periodic delete of old rows.
+- **No cleanup of `idempotency_keys`.** A claim that is never settled is taken
+  over after a minute, but finished rows are kept for ever; they need a
+  periodic delete.
+- **The event page does not refresh itself.** It reloads after your own
+  actions, so somebody else taking the last seat shows up on your next click
+  rather than immediately. Polling or an event stream would fix it.
 - **One database role.** Migrations and the app should not share credentials;
   the app only needs data rights.
 - **Pagination.** Attendee lists are returned whole, which is fine for a few

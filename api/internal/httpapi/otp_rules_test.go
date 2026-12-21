@@ -1,6 +1,8 @@
 package httpapi_test
 
 import (
+	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -242,5 +244,47 @@ func TestValidationErrorsAreProblemDocuments(t *testing.T) {
 	status, body = app.get("/api/v1/events/11111111-2222-4333-8444-555555555555")
 	if status != http.StatusNotFound || problemCode(t, body) != "event_not_found" {
 		t.Fatalf("want 404 event_not_found, got %d %v", status, body)
+	}
+}
+
+// A client that hangs up mid-request is exactly who retries, so a claimed but
+// unfinished Idempotency-Key must not lock that key out for good.
+func TestStaleIdempotencyClaimIsRetaken(t *testing.T) {
+	app := newApp(t)
+	eventID := app.createEvent("Interrupted request", 5)
+
+	key := "interrupted-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	endpoint := "POST /api/v1/events/" + eventID + "/signups"
+	body := `{"name":"Retrier","email":"retrier@example.com"}`
+	sum := sha256.Sum256([]byte(body))
+
+	// Stand in for a request that claimed the key and never came back.
+	claimedAt := app.clock.Now()
+	if _, err := app.pool.Exec(context.Background(), `
+		INSERT INTO idempotency_keys (key, endpoint, request_hash, created_at)
+		VALUES ($1, $2, $3, $4)`, key, endpoint, sum[:], claimedAt); err != nil {
+		t.Fatalf("plant a claimed key: %v", err)
+	}
+
+	// Straight away, a second copy could still be running: refuse.
+	status, problem := app.post("/api/v1/events/"+eventID+"/signups", body, [2]string{"Idempotency-Key", key})
+	if status != http.StatusConflict || problemCode(t, problem) != "request_in_progress" {
+		t.Fatalf("want 409 request_in_progress while the claim is fresh, got %d %v", status, problem)
+	}
+
+	// Once nothing could still be running behind it, the retry goes through.
+	app.clock.Advance(2 * time.Minute)
+	status, result := app.post("/api/v1/events/"+eventID+"/signups", body, [2]string{"Idempotency-Key", key})
+	if status != http.StatusCreated {
+		t.Fatalf("the retry should be served, got %d %v", status, result)
+	}
+	if counts := app.statusCounts(eventID); counts["held"] != 1 {
+		t.Fatalf("want exactly one seat held, got %v", counts)
+	}
+
+	// And it is now a normal completed key: another retry replays it.
+	status, again := app.post("/api/v1/events/"+eventID+"/signups", body, [2]string{"Idempotency-Key", key})
+	if status != http.StatusCreated || again["signupId"] != result["signupId"] {
+		t.Fatalf("the settled key should replay: %d %v vs %v", status, again, result)
 	}
 }
