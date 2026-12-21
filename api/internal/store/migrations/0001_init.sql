@@ -18,6 +18,11 @@ CREATE TABLE events (
 --   cancelled   gave the seat back with a cancel code
 CREATE TABLE signups (
     id           uuid        PRIMARY KEY,
+    -- Breaks ties on submitted_at. Two people can submit inside the same clock
+    -- tick; ordering on the uuid would then hand the seat to whoever drew the
+    -- lower random number. seq is assigned when the row is inserted, so the
+    -- waitlist is ordered by who actually got in first.
+    seq          bigserial   NOT NULL,
     event_id     uuid        NOT NULL REFERENCES events (id) ON DELETE CASCADE,
     name         text        NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     email        text        NOT NULL CHECK (position('@' IN email) > 1),
@@ -44,9 +49,9 @@ CREATE UNIQUE INDEX ux_active_email
     WHERE status IN ('held', 'queued', 'confirmed', 'waitlisted');
 
 -- Serves both hot reads: counting seats in use, and picking the next person to
--- promote (status = 'waitlisted' ordered by submitted_at).
+-- promote (status = 'waitlisted' ordered by submitted_at, seq).
 CREATE INDEX ix_signups_event_status_submitted
-    ON signups (event_id, status, submitted_at);
+    ON signups (event_id, status, submitted_at, seq);
 
 -- Codes are stored as HMAC-SHA256 under a server secret, never in the clear.
 CREATE TABLE otp_codes (
