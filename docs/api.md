@@ -42,8 +42,8 @@ branch on:
 
 Statuses in use: 400 (validation, bad code), 401 (missing or wrong organiser
 token), 404, 409 (duplicate, event started, hold expired, already removed), 429
-(rate limited, with `Retry-After`), 503 (database unreachable). `POST`s accept an `Idempotency-Key`; a replay comes back with
-`Idempotency-Replayed: true`.
+(rate limited, with `Retry-After`), 503 (database unreachable). `POST`s accept
+an `Idempotency-Key`; a replay comes back with `Idempotency-Replayed: true`.
 
 Quick tour with curl:
 
