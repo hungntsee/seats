@@ -33,6 +33,9 @@ import (
 	"github.com/hungntsee/seats/api/internal/store"
 )
 
+// testAdminToken stands in for the organiser's token from the environment.
+const testAdminToken = "integration-test-admin-token"
+
 var (
 	testPool   *pgxpool.Pool
 	testDBURL  string
@@ -88,6 +91,7 @@ func newApp(t *testing.T, opts ...func(*config.Config)) *app {
 
 	cfg := config.Config{
 		OTPSecret:   []byte("integration-test-secret-key"),
+		AdminToken:  testAdminToken,
 		HoldTTL:     10 * time.Minute,
 		OTPTTL:      10 * time.Minute,
 		MaxAttempts: 5,
@@ -102,7 +106,7 @@ func newApp(t *testing.T, opts ...func(*config.Config)) *app {
 	fake := clock.NewFake(time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC))
 	recorder := email.NewRecorder()
 	otpService := otp.NewService(cfg.OTPSecret, cfg.OTPTTL, cfg.MaxAttempts, cfg.ResendEvery)
-	service := seats.NewService(testPool, otpService, recorder, fake, cfg.HoldTTL, quietLog)
+	service := seats.NewService(testPool, otpService, recorder, fake, cfg.HoldTTL, cfg.DemoShowCodes, quietLog)
 	server := httptest.NewServer(httpapi.NewServer(service, testPool, fake, cfg, quietLog).Handler())
 	t.Cleanup(server.Close)
 
@@ -138,16 +142,68 @@ func (a *app) get(path string) (int, map[string]any) {
 	return resp.StatusCode, decode(a.t, resp)
 }
 
-// createEvent makes an event with the given capacity and returns its id.
+// createEvent makes an event with the given capacity and returns its id. Only
+// the organiser can do this now, so it goes through the admin route.
 func (a *app) createEvent(title string, capacity int) string {
 	a.t.Helper()
-	starts := a.clock.Now().Add(72 * time.Hour).Format(time.RFC3339)
-	status, body := a.post("/api/v1/events",
-		fmt.Sprintf(`{"title":%q,"startsAt":%q,"capacity":%d}`, title, starts, capacity))
+	return a.createEventWith(fmt.Sprintf(`{"title":%q,"startsAt":%q,"capacity":%d}`,
+		title, a.startsAt(), capacity))
+}
+
+// createEventWith takes the whole body, for the tests that need an age limit.
+func (a *app) createEventWith(body string) string {
+	a.t.Helper()
+	status, out := a.post("/api/v1/admin/events", body, adminHeader())
 	if status != http.StatusCreated {
-		a.t.Fatalf("create event: status %d, body %v", status, body)
+		a.t.Fatalf("create event: status %d, body %v", status, out)
 	}
-	return body["id"].(string)
+	return out["id"].(string)
+}
+
+// startsAt is a start time comfortably in the test clock's future.
+func (a *app) startsAt() string {
+	return a.clock.Now().Add(72 * time.Hour).Format(time.RFC3339)
+}
+
+// adminHeader is the organiser's bearer token.
+func adminHeader() [2]string {
+	return [2]string{"Authorization", "Bearer " + testAdminToken}
+}
+
+// getWith is a GET that can carry headers, used for the admin routes.
+func (a *app) getWith(path string, headers ...[2]string) (int, map[string]any) {
+	a.t.Helper()
+	req, err := http.NewRequest(http.MethodGet, a.server.URL+path, nil)
+	if err != nil {
+		a.t.Fatalf("build request: %v", err)
+	}
+	for _, h := range headers {
+		req.Header.Set(h[0], h[1])
+	}
+	resp, err := a.server.Client().Do(req)
+	if err != nil {
+		a.t.Fatalf("GET %s: %v", path, err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, decode(a.t, resp)
+}
+
+// del sends a DELETE, used for removing someone as the organiser.
+func (a *app) del(path string, headers ...[2]string) (int, map[string]any) {
+	a.t.Helper()
+	req, err := http.NewRequest(http.MethodDelete, a.server.URL+path, nil)
+	if err != nil {
+		a.t.Fatalf("build request: %v", err)
+	}
+	for _, h := range headers {
+		req.Header.Set(h[0], h[1])
+	}
+	resp, err := a.server.Client().Do(req)
+	if err != nil {
+		a.t.Fatalf("DELETE %s: %v", path, err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, decode(a.t, resp)
 }
 
 // signUp clicks sign up and returns the signup id and its status.

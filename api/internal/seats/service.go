@@ -40,19 +40,36 @@ type Service struct {
 	mail    email.Sender
 	clock   clock.Clock
 	holdTTL time.Duration
-	log     *slog.Logger
+	// demoCodes puts the code in the response as well as the mail. Off unless
+	// the local demo turns it on; see config.DemoShowCodes.
+	demoCodes bool
+	log       *slog.Logger
 }
 
-func NewService(pool *pgxpool.Pool, o *otp.Service, sender email.Sender, c clock.Clock, holdTTL time.Duration, log *slog.Logger) *Service {
-	return &Service{pool: pool, otp: o, mail: sender, clock: c, holdTTL: holdTTL, log: log}
+func NewService(pool *pgxpool.Pool, o *otp.Service, sender email.Sender, c clock.Clock, holdTTL time.Duration, demoCodes bool, log *slog.Logger) *Service {
+	return &Service{pool: pool, otp: o, mail: sender, clock: c, holdTTL: holdTTL, demoCodes: demoCodes, log: log}
+}
+
+// demoCode returns the code when the demo switch is on, and the empty string
+// otherwise. Every endpoint that issues a code goes through this, so the field
+// cannot appear by accident in a normal deployment.
+func (s *Service) demoCode(code string) string {
+	if s.demoCodes {
+		return code
+	}
+	return ""
 }
 
 // Event is an event as stored.
 type Event struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	StartsAt  time.Time `json:"startsAt"`
-	Capacity  int       `json:"capacity"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	StartsAt time.Time `json:"startsAt"`
+	Capacity int       `json:"capacity"`
+	// MinAge is the lowest age allowed, or nil for no limit. The attendee page
+	// needs it to decide whether to ask for an age at all, so it is public;
+	// the ages people enter are not.
+	MinAge    *int      `json:"minAge"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -82,6 +99,8 @@ type SubmitResult struct {
 	SignupID  string `json:"signupId"`
 	Status    string `json:"status"`
 	SeatsLeft int    `json:"seatsLeft"`
+	// DemoCode is set only when DEMO_SHOW_CODES is on.
+	DemoCode string `json:"demoCode,omitempty"`
 	// ExpiresAt is when an unverified place lapses: the held seat goes back, or
 	// the queue entry is dropped.
 	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
@@ -98,6 +117,18 @@ type VerifyResult struct {
 	Message          string `json:"message"`
 }
 
+// ResendResult is what POST /signups/{id}/resend returns.
+type ResendResult struct {
+	Message  string `json:"message"`
+	DemoCode string `json:"demoCode,omitempty"`
+}
+
+// CancelRequestResult is what POST /events/{id}/cancel/request returns.
+type CancelRequestResult struct {
+	Message  string `json:"message"`
+	DemoCode string `json:"demoCode,omitempty"`
+}
+
 // CancelResult is what POST /events/{id}/cancel/verify returns.
 type CancelResult struct {
 	Status        string `json:"status"`
@@ -111,7 +142,13 @@ type eventRow struct {
 	title     string
 	startsAt  time.Time
 	capacity  int
+	minAge    *int
 	createdAt time.Time
+}
+
+// event turns the locked row into the shape the API returns.
+func (e eventRow) event() Event {
+	return Event{ID: e.id, Title: e.title, StartsAt: e.startsAt, Capacity: e.capacity, MinAge: e.minAge, CreatedAt: e.createdAt}
 }
 
 type signupRow struct {
@@ -121,6 +158,18 @@ type signupRow struct {
 	email     string
 	status    string
 	expiresAt *time.Time
+}
+
+// SignupView is what GET /api/v1/signups/{id} returns: enough for the ticket
+// screen to show where you stand, and nothing about anybody else. It carries
+// no name and no address, so holding the id tells you only what you already
+// typed.
+type SignupView struct {
+	SignupID         string     `json:"signupId"`
+	EventID          string     `json:"eventId"`
+	Status           string     `json:"status"`
+	WaitlistPosition *int       `json:"waitlistPosition,omitempty"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
 }
 
 // withTx runs fn in one transaction and sends the mails fn produced only after
@@ -176,8 +225,8 @@ func (s *Service) send(ctx context.Context, messages []email.Message) {
 func lockEvent(ctx context.Context, tx pgx.Tx, eventID string) (eventRow, error) {
 	var ev eventRow
 	err := tx.QueryRow(ctx,
-		`SELECT id::text, title, starts_at, capacity, created_at FROM events WHERE id = $1::uuid FOR UPDATE`,
-		eventID).Scan(&ev.id, &ev.title, &ev.startsAt, &ev.capacity, &ev.createdAt)
+		`SELECT id::text, title, starts_at, capacity, min_age, created_at FROM events WHERE id = $1::uuid FOR UPDATE`,
+		eventID).Scan(&ev.id, &ev.title, &ev.startsAt, &ev.capacity, &ev.minAge, &ev.createdAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ev, ErrEventNotFound
 	}

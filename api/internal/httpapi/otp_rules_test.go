@@ -221,7 +221,8 @@ func TestSignupsCloseWhenTheEventStarts(t *testing.T) {
 func TestValidationErrorsAreProblemDocuments(t *testing.T) {
 	app := newApp(t)
 
-	status, body := app.post("/api/v1/events", `{"title":"","startsAt":"2020-01-01T00:00:00Z","capacity":0}`)
+	status, body := app.post("/api/v1/admin/events",
+		`{"title":"","startsAt":"2020-01-01T00:00:00Z","capacity":0}`, adminHeader())
 	if status != http.StatusBadRequest || problemCode(t, body) != "validation_failed" {
 		t.Fatalf("want 400 validation_failed, got %d %v", status, body)
 	}

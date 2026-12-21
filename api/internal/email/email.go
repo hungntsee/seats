@@ -185,3 +185,21 @@ func (l Logged) Send(ctx context.Context, m Message) error {
 	}
 	return nil
 }
+
+// LogSender writes the mail to the log instead of sending it.
+//
+// It is what runs when no SMTP_HOST is configured: the local demo shows the
+// code on screen, so there is nothing to deliver, and a run with no mail
+// container should not fail on every signup. The log line keeps the mail
+// readable for anyone watching `docker compose logs api`.
+type LogSender struct {
+	log *slog.Logger
+}
+
+func NewLogSender(log *slog.Logger) *LogSender { return &LogSender{log: log} }
+
+func (l *LogSender) Send(_ context.Context, m Message) error {
+	l.log.Info("mail not sent, no SMTP_HOST configured",
+		"to", m.To, "subject", m.Subject, "body", m.Body)
+	return nil
+}

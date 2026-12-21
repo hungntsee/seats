@@ -30,15 +30,16 @@ const cancelAnswer = "If that email has a place for this event, we have sent it 
 // The answer is the same whether or not the address has one. Without that, the
 // endpoint would be a way to ask "did this person sign up?" for any email, and
 // the event page deliberately shows names only.
-func (s *Service) RequestCancel(ctx context.Context, eventID string, in CancelRequestInput) (string, error) {
+func (s *Service) RequestCancel(ctx context.Context, eventID string, in CancelRequestInput) (*CancelRequestResult, error) {
 	if !id.IsUUID(eventID) {
-		return "", ErrEventNotFound
+		return nil, ErrEventNotFound
 	}
 	addr := normalizeEmail(in.Email)
 	if !validEmail(addr) {
-		return "", ErrValidation(map[string]string{"email": "Give a valid email address."})
+		return nil, ErrValidation(map[string]string{"email": "Give a valid email address."})
 	}
 	now := s.clock.Now()
+	result := &CancelRequestResult{Message: cancelAnswer}
 
 	err := s.withTx(ctx, func(ctx context.Context, tx pgx.Tx) ([]emailpkg.Message, error) {
 		ev, err := lockEvent(ctx, tx, eventID)
@@ -73,12 +74,16 @@ func (s *Service) RequestCancel(ctx context.Context, eventID string, in CancelRe
 		if err != nil {
 			return nil, err
 		}
+		// In demo mode the code comes back in the response, which is also the
+		// one case where this endpoint stops answering identically for an
+		// address that has no place. The README says so.
+		result.DemoCode = s.demoCode(code)
 		return append(messages, cancelCodeMail(ev, row.name, row.email, code, s.otp.TTL())), nil
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return cancelAnswer, nil
+	return result, nil
 }
 
 // ConfirmCancel gives up a place once the code from the mail is entered, and

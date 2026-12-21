@@ -27,6 +27,7 @@ type Server struct {
 	codeLimiter  *rateLimiter
 	proxyHops    int
 	allowOrigins []string
+	adminToken   string
 }
 
 func NewServer(svc *seats.Service, pool *pgxpool.Pool, c clock.Clock, cfg config.Config, log *slog.Logger) *Server {
@@ -39,6 +40,7 @@ func NewServer(svc *seats.Service, pool *pgxpool.Pool, c clock.Clock, cfg config
 		codeLimiter:  newRateLimiter(codeLimit(cfg), cfg.RateWindow, c),
 		proxyHops:    cfg.ProxyHops,
 		allowOrigins: cfg.AllowOrigins,
+		adminToken:   cfg.AdminToken,
 	}
 }
 
@@ -49,8 +51,17 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/health", s.health)
 
-	mux.HandleFunc("POST /api/v1/events", s.withIdempotency(s.createEvent))
+	// The organiser's side. Creating an event lives here and nowhere else:
+	// anyone with the link could create one before, which is not a product.
+	mux.HandleFunc("GET /api/v1/admin/events", s.requireAdmin(s.adminListEvents))
+	mux.HandleFunc("POST /api/v1/admin/events", s.requireAdmin(s.withIdempotency(s.createEvent)))
+	mux.HandleFunc("GET /api/v1/admin/events/{eventId}", s.requireAdmin(s.adminGetEvent))
+	mux.HandleFunc("DELETE /api/v1/admin/signups/{signupId}", s.requireAdmin(s.adminRemoveSignup))
+
+	// The attendee's side. The event view carries counts only; a place carries
+	// where that one place stands.
 	mux.HandleFunc("GET /api/v1/events/{eventId}", s.getEvent)
+	mux.HandleFunc("GET /api/v1/signups/{signupId}", s.getSignup)
 
 	// The endpoints that send mail or check codes are rate limited per client
 	// address, and are the ones worth retrying safely with an Idempotency-Key.

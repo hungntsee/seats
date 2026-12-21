@@ -19,6 +19,9 @@ import (
 type SubmitInput struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// Age is asked for only when the event has an age limit, so it is a
+	// pointer: "not sent" and "sent as 0" must not look the same.
+	Age *int `json:"age"`
 }
 
 // Submit reserves a place for whoever clicked first.
@@ -55,6 +58,11 @@ func (s *Service) Submit(ctx context.Context, eventID string, in SubmitInput) (*
 		if !now.Before(ev.startsAt) {
 			return nil, ErrEventStarted
 		}
+		// The age limit belongs to the event, so it can only be checked once
+		// the event row is in hand.
+		if err := checkAge(ev.minAge, in.Age); err != nil {
+			return nil, err
+		}
 		messages, err := s.releaseAndPromote(ctx, tx, ev, now)
 		if err != nil {
 			return nil, err
@@ -76,9 +84,9 @@ func (s *Service) Submit(ctx context.Context, eventID string, in SubmitInput) (*
 			return nil, err
 		}
 		_, err = tx.Exec(ctx, `
-			INSERT INTO signups (id, event_id, name, email, status, submitted_at, expires_at, updated_at)
-			VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $6)`,
-			signupID, ev.id, name, addr, status, now, expiresAt)
+			INSERT INTO signups (id, event_id, name, email, age, status, submitted_at, expires_at, updated_at)
+			VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $7)`,
+			signupID, ev.id, name, addr, storedAge(ev.minAge, in.Age), status, now, expiresAt)
 		if isUniqueViolation(err) {
 			// ux_active_email: the same email already has a live place. Two
 			// simultaneous requests cannot both get past this.
@@ -98,6 +106,7 @@ func (s *Service) Submit(ctx context.Context, eventID string, in SubmitInput) (*
 			SignupID:  signupID,
 			Status:    status,
 			SeatsLeft: seatsLeft,
+			DemoCode:  s.demoCode(code),
 			Message:   submitMessage(status, s.holdTTL),
 		}
 		if status == StatusHeld {
@@ -262,13 +271,14 @@ func (s *Service) Verify(ctx context.Context, signupID, code string) (*VerifyRes
 // It never extends the hold: the new code expires with the hold, not 10 minutes
 // from now, and the wrong-attempt count carries over, so asking for codes is
 // not a way around the five-try limit.
-func (s *Service) Resend(ctx context.Context, signupID string) error {
+func (s *Service) Resend(ctx context.Context, signupID string) (*ResendResult, error) {
 	if !id.IsUUID(signupID) {
-		return ErrSignupNotFound
+		return nil, ErrSignupNotFound
 	}
 	now := s.clock.Now()
+	var result *ResendResult
 
-	return s.withTx(ctx, func(ctx context.Context, tx pgx.Tx) ([]emailpkg.Message, error) {
+	err := s.withTx(ctx, func(ctx context.Context, tx pgx.Tx) ([]emailpkg.Message, error) {
 		pre, err := loadSignup(ctx, tx, signupID)
 		if err != nil {
 			return nil, err
@@ -315,9 +325,51 @@ func (s *Service) Resend(ctx context.Context, signupID string) error {
 		if err != nil {
 			return nil, err
 		}
+		result = &ResendResult{
+			Message:  "A new code is on its way. It does not extend the hold.",
+			DemoCode: s.demoCode(code),
+		}
 		messages = append(messages, codeMail(ev, row.name, row.email, code, expiry.Sub(now), row.status == StatusHeld))
 		return messages, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// checkAge enforces the event's age limit, if it has one. An event with no
+// limit never asks for an age and ignores one that is sent anyway.
+func checkAge(minAge, age *int) error {
+	if minAge == nil {
+		return nil
+	}
+	limit := *minAge
+	if age == nil {
+		return ErrValidation(map[string]string{
+			"age": fmt.Sprintf("Enter your age. This event is for ages %d and over.", limit),
+		})
+	}
+	if *age < 1 || *age > 120 {
+		return ErrValidation(map[string]string{
+			"age": "Enter your age as a number between 1 and 120.",
+		})
+	}
+	if *age < limit {
+		return ErrValidation(map[string]string{
+			"age": fmt.Sprintf("This event is for ages %d and over.", limit),
+		})
+	}
+	return nil
+}
+
+// storedAge keeps the age only for events that asked for it, so an event with
+// no limit never holds a number nobody needed.
+func storedAge(minAge, age *int) *int {
+	if minAge == nil {
+		return nil
+	}
+	return age
 }
 
 // issueCode stores a new code and invalidates the earlier ones for the same
@@ -416,6 +468,58 @@ func verifyMessage(status string) string {
 		return "You are confirmed. See you there."
 	}
 	return "You are on the waitlist. We will email you if a seat opens up."
+}
+
+// GetSignup is what the ticket screen polls: where this one place stands.
+//
+// Like the event page it releases expired holds first, so a waitlist number
+// drops as soon as the person ahead lapses, without a background job. It takes
+// an id that only the person who signed up was given, and still answers with
+// no name and no address.
+func (s *Service) GetSignup(ctx context.Context, signupID string) (*SignupView, error) {
+	if !id.IsUUID(signupID) {
+		return nil, ErrSignupNotFound
+	}
+	now := s.clock.Now()
+	var view *SignupView
+
+	err := s.withTx(ctx, func(ctx context.Context, tx pgx.Tx) ([]emailpkg.Message, error) {
+		pre, err := loadSignup(ctx, tx, signupID)
+		if err != nil {
+			return nil, err
+		}
+		ev, err := lockEvent(ctx, tx, pre.eventID)
+		if err != nil {
+			return nil, err
+		}
+		messages, err := s.releaseAndPromote(ctx, tx, ev, now)
+		if err != nil {
+			return nil, err
+		}
+		row, err := loadSignup(ctx, tx, signupID)
+		if err != nil {
+			return nil, err
+		}
+
+		view = &SignupView{
+			SignupID:  row.id,
+			EventID:   row.eventID,
+			Status:    row.status,
+			ExpiresAt: row.expiresAt,
+		}
+		if row.status == StatusWaitlisted {
+			pos, err := waitlistPosition(ctx, tx, signupID)
+			if err != nil {
+				return nil, err
+			}
+			view.WaitlistPosition = pos
+		}
+		return messages, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return view, nil
 }
 
 func boolToInt(b bool) int {

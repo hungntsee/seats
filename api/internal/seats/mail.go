@@ -12,7 +12,7 @@ import (
 // sees the inbox preview can follow.
 
 func codeMail(ev eventRow, name, addr, code string, ttl time.Duration, held bool) email.Message {
-	what := "You are on the queue for"
+	what := "You are in the queue for"
 	if held {
 		what = fmt.Sprintf("A seat is held for you for %d minutes for", int(ttl.Minutes()))
 	}
@@ -59,6 +59,20 @@ A seat opened up and it is yours: you are confirmed for "%s" on %s.
 
 Nothing more to do. If you cannot make it, cancel on the event page so the next
 person on the waitlist gets the seat.
+`, name, ev.title, ev.startsAt.Format(time.RFC1123)),
+	}
+}
+
+func removalMail(ev eventRow, name, addr string) email.Message {
+	return email.Message{
+		To:      addr,
+		Subject: fmt.Sprintf("Your place for %s has been cancelled", ev.title),
+		Body: fmt.Sprintf(`Hi %s,
+
+The organiser has cancelled your place for "%s" on %s.
+
+If you think this is a mistake, contact the organiser. You can sign up again on
+the event page if a seat is free.
 `, name, ev.title, ev.startsAt.Format(time.RFC1123)),
 	}
 }

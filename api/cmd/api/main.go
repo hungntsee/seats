@@ -63,9 +63,14 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	sender := email.Sender(email.NewSMTPSender(cfg.SMTP, log))
+	// With no SMTP_HOST there is nothing to dial, so the mails go to the log.
+	// The local demo runs that way: the code is on screen, not in an inbox.
+	var sender email.Sender = email.NewLogSender(log)
+	if cfg.SMTP.Host != "" {
+		sender = email.NewSMTPSender(cfg.SMTP, log)
+	}
 	otpService := otp.NewService(cfg.OTPSecret, cfg.OTPTTL, cfg.MaxAttempts, cfg.ResendEvery)
-	service := seats.NewService(pool, otpService, sender, systemClock, cfg.HoldTTL, log)
+	service := seats.NewService(pool, otpService, sender, systemClock, cfg.HoldTTL, cfg.DemoShowCodes, log)
 	server := httpapi.NewServer(service, pool, systemClock, cfg, log)
 
 	srv := &http.Server{
@@ -82,6 +87,7 @@ func run(log *slog.Logger) error {
 		log.Info("api listening",
 			"port", cfg.Port,
 			"smtp", cfg.SMTP.String(),
+			"demoShowCodes", cfg.DemoShowCodes,
 			"holdTTL", cfg.HoldTTL.String(),
 			"rateLimit", cfg.RateLimit,
 			"rateWindow", cfg.RateWindow.String())

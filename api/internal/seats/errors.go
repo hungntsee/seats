@@ -53,6 +53,8 @@ var (
 	ErrCodeExpired    = badRequest("code_expired", "That code has expired. Ask for a new one.")
 	ErrCodeUsed       = badRequest("invalid_code", "That code is not valid.")
 	ErrTooManyTries   = badRequest("too_many_attempts", "Too many wrong codes. Ask for a new code and try again.")
+	ErrAlreadyRemoved = conflict("already_removed", "That place is already cancelled or expired.")
+	ErrUnauthorized   = &Error{Code: "unauthorized", Status: http.StatusUnauthorized, Detail: "This endpoint needs the organiser token."}
 )
 
 // ErrInvalidCode carries how many tries are left, so the user knows when the

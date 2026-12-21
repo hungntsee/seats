@@ -60,13 +60,21 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resend(w http.ResponseWriter, r *http.Request) {
-	if err := s.svc.Resend(r.Context(), r.PathValue("signupId")); err != nil {
+	result, err := s.svc.Resend(r.Context(), r.PathValue("signupId"))
+	if err != nil {
 		writeError(w, r, s.log, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"message": "A new code is on its way. It does not extend the hold.",
-	})
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) getSignup(w http.ResponseWriter, r *http.Request) {
+	view, err := s.svc.GetSignup(r.Context(), r.PathValue("signupId"))
+	if err != nil {
+		writeError(w, r, s.log, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 func (s *Server) cancelRequest(w http.ResponseWriter, r *http.Request) {
@@ -74,14 +82,14 @@ func (s *Server) cancelRequest(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	message, err := s.svc.RequestCancel(r.Context(), r.PathValue("eventId"), in)
+	result, err := s.svc.RequestCancel(r.Context(), r.PathValue("eventId"), in)
 	if err != nil {
 		writeError(w, r, s.log, err)
 		return
 	}
 	// Always the same answer, so this cannot be used to ask whether an address
-	// signed up.
-	writeJSON(w, http.StatusAccepted, map[string]string{"message": message})
+	// signed up. The one exception is demo mode, which adds the code.
+	writeJSON(w, http.StatusAccepted, result)
 }
 
 func (s *Server) cancelVerify(w http.ResponseWriter, r *http.Request) {

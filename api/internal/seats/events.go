@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,15 +14,22 @@ import (
 	"github.com/hungntsee/seats/api/internal/id"
 )
 
-// CreateEventInput is the body of POST /api/v1/events.
+// CreateEventInput is the body of POST /api/v1/admin/events.
 type CreateEventInput struct {
 	Title    string    `json:"title"`
 	StartsAt time.Time `json:"startsAt"`
 	Capacity int       `json:"capacity"`
+	// MinAge is optional: nil or absent means the event has no age limit.
+	MinAge *int `json:"minAge"`
 }
 
-// CreateEvent stores a new event. There are no accounts, so anyone with the
-// URL can create one; that is an assumption, written down in the README.
+// allowedMinAges are the limits the organiser can pick. A free-text number
+// would let one event ask for an age and the next one ask for a birth year;
+// three fixed choices keep the attendee wording honest.
+var allowedMinAges = []int{16, 18, 21}
+
+// CreateEvent stores a new event. Only the organiser can call this: the route
+// lives under /api/v1/admin and needs the admin token.
 func (s *Service) CreateEvent(ctx context.Context, in CreateEventInput) (*Event, error) {
 	now := s.clock.Now()
 	fields := map[string]string{}
@@ -38,6 +46,9 @@ func (s *Service) CreateEvent(ctx context.Context, in CreateEventInput) (*Event,
 	} else if !in.StartsAt.After(now) {
 		fields["startsAt"] = "The start time must be in the future."
 	}
+	if in.MinAge != nil && !slices.Contains(allowedMinAges, *in.MinAge) {
+		fields["minAge"] = "An age limit must be 16, 18 or 21, or left out for no limit."
+	}
 	if len(fields) > 0 {
 		return nil, ErrValidation(fields)
 	}
@@ -46,10 +57,10 @@ func (s *Service) CreateEvent(ctx context.Context, in CreateEventInput) (*Event,
 	if err != nil {
 		return nil, err
 	}
-	ev := Event{ID: newID, Title: title, StartsAt: in.StartsAt.UTC(), Capacity: in.Capacity, CreatedAt: now}
+	ev := Event{ID: newID, Title: title, StartsAt: in.StartsAt.UTC(), Capacity: in.Capacity, MinAge: in.MinAge, CreatedAt: now}
 	_, err = s.pool.Exec(ctx,
-		`INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES ($1::uuid, $2, $3, $4, $5)`,
-		ev.ID, ev.Title, ev.StartsAt, ev.Capacity, ev.CreatedAt)
+		`INSERT INTO events (id, title, starts_at, capacity, min_age, created_at) VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
+		ev.ID, ev.Title, ev.StartsAt, ev.Capacity, ev.MinAge, ev.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("insert event: %w", err)
 	}
@@ -93,7 +104,7 @@ func (s *Service) GetEvent(ctx context.Context, eventID string) (*EventView, err
 		}
 
 		view = &EventView{
-			Event:       Event{ID: ev.id, Title: ev.title, StartsAt: ev.startsAt, Capacity: ev.capacity, CreatedAt: ev.createdAt},
+			Event:       ev.event(),
 			SeatsLeft:   max(ev.capacity-confirmed-held, 0),
 			SeatsTaken:  confirmed,
 			SeatsOnHold: held,
