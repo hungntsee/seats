@@ -42,7 +42,7 @@ export default function NewEventPage() {
       // there, not 19:00 UTC.
       const startsAt = new Date(`${date}T${startTime}`);
       if (Number.isNaN(startsAt.getTime())) {
-        setFields({ startsAt: "Give a date and a time." });
+        setFields({ startsAt: "Choose a date and a time." });
         setBusy(false);
         return;
       }
@@ -63,7 +63,7 @@ export default function NewEventPage() {
         setFailure(e.message);
         return;
       }
-      setFailure("The connection failed. Nothing has been created.");
+      setFailure("We couldn't reach the server. Nothing has been created.");
     }
   }
 
@@ -73,7 +73,7 @@ export default function NewEventPage() {
     <AdminShell>
       <AdminNav back={{ href: "/admin", label: "Events" }} />
       <AdminMain>
-        <AdminTitle sub="You get a public link to share once it's created.">New Event</AdminTitle>
+        <AdminTitle sub="You&rsquo;ll get a public link to share as soon as it&rsquo;s created.">New Event</AdminTitle>
 
         {failure ? <Notice tone="error">{failure}</Notice> : null}
 

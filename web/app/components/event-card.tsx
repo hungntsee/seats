@@ -41,7 +41,7 @@ export function EventCard({ event }: { event: EventView }) {
 }
 
 function statusOf(event: EventView): { label: string; tone: "dark" | "accent" | "neutral" } {
-  if (event.hasStarted) return { label: "Started", tone: "neutral" };
+  if (event.hasStarted) return { label: "Closed", tone: "neutral" };
   if (event.seatsLeft > 0) return { label: "Open", tone: "accent" };
   return { label: "Full", tone: "dark" };
 }

@@ -72,7 +72,7 @@ function Verify({ eventId }: { eventId: string }) {
           setProblem(e.message);
           return;
         }
-        setProblem("The connection failed. Your code has not been used, so you can try again.");
+        setProblem("We couldn't reach the server. Your code hasn't been used \u2014 please try again.");
       }
     },
     [eventId, router, spot],
@@ -89,7 +89,7 @@ function Verify({ eventId }: { eventId: string }) {
       saveDemoCode(eventId, result.demoCode);
       setCode("");
     } catch (e) {
-      setProblem(e instanceof ApiError ? e.message : "Asking for a new code failed. Try again.");
+      setProblem(e instanceof ApiError ? e.message : "We couldn't send a new code. Please try again.");
     }
   }
 
@@ -103,7 +103,15 @@ function Verify({ eventId }: { eventId: string }) {
       <Body>
         <div className="flex flex-col gap-3.5">
           <Steps done={2} />
-          <Title sub={spot.email ? `Sent to ${spot.email}` : "Sent to your email"}>Enter Code</Title>
+          <Title
+            sub={
+              spot.email
+                ? `We sent a 6-digit code to ${spot.email}`
+                : "We sent a 6-digit code to your email"
+            }
+          >
+            Enter Your Code
+          </Title>
         </div>
 
         <div className="flex flex-col gap-4 pt-2">
@@ -117,11 +125,13 @@ function Verify({ eventId }: { eventId: string }) {
           <p className="text-center text-[13px] text-muted">
             {left ? (
               <>
-                {spot.kind === "queued" ? "Your place in line is kept for" : "Your seat is held for"}{" "}
+                {spot.kind === "queued"
+                  ? "We\u2019ll keep your place in line for"
+                  : "We\u2019ll hold your seat for"}{" "}
                 <span className="font-semibold tabular-nums text-ink">{left}</span>
               </>
             ) : (
-              "Enter the code to confirm your place."
+              "Enter the code to confirm your spot."
             )}
           </p>
         </div>
@@ -151,7 +161,7 @@ function Verify({ eventId }: { eventId: string }) {
                 router.push(`/events/${eventId}/signup`);
               }}
             >
-              Change Email
+              Use a Different Email
             </Button>
           </>
         }

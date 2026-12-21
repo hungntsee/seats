@@ -26,7 +26,7 @@ export default function AdminHome() {
           reject();
           return;
         }
-        setFailure("Could not load the events. The API may be starting up.");
+        setFailure("We couldn't load your events. Check your connection and try again.");
       }
     },
     [reject],
@@ -66,7 +66,7 @@ export default function AdminHome() {
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <Stat value={events ? upcoming.length : "—"} label="Upcoming" />
           <Stat value={events ? seats : "—"} label="Confirmed seats" />
-          <Stat value={events ? waiting : "—"} label="Waiting" />
+          <Stat value={events ? waiting : "—"} label="On waitlist" />
         </div>
 
         <section>
@@ -89,7 +89,7 @@ export default function AdminHome() {
           ) : events.length === 0 ? (
             <Rows>
               <div className="flex min-h-[60px] items-center px-4 text-[15px] text-muted">
-                No events yet. Create one and you get a link to share.
+                No events yet. Create one and you&rsquo;ll get a link to share.
               </div>
             </Rows>
           ) : (

@@ -45,9 +45,9 @@ export function TokenGate({ onToken, problem }: { onToken: (token: string) => vo
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center px-5">
-      <h1 className="text-[34px] font-bold leading-[1.12] tracking-[-0.022em]">Organiser</h1>
+      <h1 className="text-[34px] font-bold leading-[1.12] tracking-[-0.022em]">Organiser Sign-In</h1>
       <p className="mt-2 text-[15px] leading-[1.45] text-muted">
-        This side of Seats creates events and shows who is coming. It needs the organiser token.
+        Create events and manage attendees. Enter your organiser token to continue.
       </p>
 
       {problem ? (
@@ -107,7 +107,7 @@ export function useAdminToken() {
       setProblem(null);
       setToken(next);
     },
-    reject(message = "That token was not accepted. Check it and try again.") {
+    reject(message = "That token wasn\u2019t accepted. Check it and try again.") {
       clearToken();
       setToken(null);
       setProblem(message);

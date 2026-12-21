@@ -23,7 +23,7 @@ type CancelVerifyInput struct {
 }
 
 // cancelAnswer is the one sentence this endpoint always returns.
-const cancelAnswer = "If that email has a place for this event, we have sent it a cancellation code."
+const cancelAnswer = "If that email is registered for this event, we've sent it a cancellation code."
 
 // RequestCancel mails a cancellation code to an address that has a place.
 //
@@ -36,7 +36,7 @@ func (s *Service) RequestCancel(ctx context.Context, eventID string, in CancelRe
 	}
 	addr := normalizeEmail(in.Email)
 	if !validEmail(addr) {
-		return nil, ErrValidation(map[string]string{"email": "Give a valid email address."})
+		return nil, ErrValidation(map[string]string{"email": "Enter a valid email address."})
 	}
 	now := s.clock.Now()
 	result := &CancelRequestResult{Message: cancelAnswer}
@@ -96,7 +96,7 @@ func (s *Service) ConfirmCancel(ctx context.Context, eventID string, in CancelVe
 	}
 	addr := normalizeEmail(in.Email)
 	if !validEmail(addr) {
-		return nil, ErrValidation(map[string]string{"email": "Give a valid email address."})
+		return nil, ErrValidation(map[string]string{"email": "Enter a valid email address."})
 	}
 	if !validCode(in.Code) {
 		return nil, ErrCodeUsed
@@ -175,7 +175,7 @@ func (s *Service) ConfirmCancel(ctx context.Context, eventID string, in CancelVe
 			SeatsLeft:     max(ev.capacity-confirmed-held, 0),
 			FreedSeat:     row.status == StatusConfirmed || row.status == StatusHeld,
 			PromotedCount: len(promoted),
-			Message:       "Your place has been cancelled.",
+			Message:       "Your spot has been cancelled.",
 		}
 		return append(messages, promoted...), nil
 	})

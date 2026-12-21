@@ -42,7 +42,7 @@ test("a removed attendee's seat goes to the first person waiting", async ({ brow
   // --- B is too late and joins the queue ---
   const b = await (await browser.newContext()).newPage();
   const bEmail = `b.${Date.now()}@example.com`;
-  await holdAndConfirm(b, eventId, "Attendee B", bEmail, "Join the Waitlist", "Continue");
+  await holdAndConfirm(b, eventId, "Attendee B", bEmail, "Join the Waitlist", "Join the Waitlist");
   await expect(b.getByText("Your place in line")).toBeVisible();
   await expect(b.getByText("You're next in line")).toBeVisible();
 

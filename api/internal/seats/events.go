@@ -36,13 +36,13 @@ func (s *Service) CreateEvent(ctx context.Context, in CreateEventInput) (*Event,
 
 	title := strings.TrimSpace(in.Title)
 	if title == "" || len([]rune(title)) > 200 {
-		fields["title"] = "Give the event a title of 1 to 200 characters."
+		fields["title"] = "Enter a title, up to 200 characters."
 	}
 	if in.Capacity < 1 || in.Capacity > 100_000 {
-		fields["capacity"] = "Capacity must be between 1 and 100000."
+		fields["capacity"] = "Capacity must be between 1 and 100,000."
 	}
 	if in.StartsAt.IsZero() {
-		fields["startsAt"] = "Give a start time."
+		fields["startsAt"] = "Choose a start time."
 	} else if !in.StartsAt.After(now) {
 		fields["startsAt"] = "The start time must be in the future."
 	}

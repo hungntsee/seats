@@ -12,39 +12,41 @@ import (
 // sees the inbox preview can follow.
 
 func codeMail(ev eventRow, name, addr, code string, ttl time.Duration, held bool) email.Message {
-	what := "You are in the queue for"
+	what := fmt.Sprintf("You're in the queue for \"%s\" on %s.", ev.title, ev.startsAt.Format(time.RFC1123))
 	if held {
-		what = fmt.Sprintf("A seat is held for you for %d minutes for", int(ttl.Minutes()))
+		what = fmt.Sprintf("We're holding a seat for you at \"%s\" on %s for the next %d minutes.",
+			ev.title, ev.startsAt.Format(time.RFC1123), int(ttl.Minutes()))
 	}
 	return email.Message{
 		To:      addr,
-		Subject: fmt.Sprintf("Your code for %s is %s", ev.title, code),
+		Subject: fmt.Sprintf("%s is your code for %s", code, ev.title),
 		Body: fmt.Sprintf(`Hi %s,
 
-%s "%s" on %s.
+%s
 
-Your verification code is %s
+Your confirmation code is %s
 
-Enter it on the event page within %d minutes. We will never send you a link to click.
+Enter it on the event page within %d minutes to confirm your spot. We'll never
+send you a link to click.
 
-If you did not sign up, ignore this mail: nothing is confirmed without the code.
-`, name, what, ev.title, ev.startsAt.Format(time.RFC1123), code, int(ttl.Minutes())),
+Didn't sign up? You can ignore this email: nothing is confirmed without the code.
+`, name, what, code, int(ttl.Minutes())),
 	}
 }
 
 func cancelCodeMail(ev eventRow, name, addr, code string, ttl time.Duration) email.Message {
 	return email.Message{
 		To:      addr,
-		Subject: fmt.Sprintf("Your cancellation code for %s is %s", ev.title, code),
+		Subject: fmt.Sprintf("%s is your cancellation code for %s", code, ev.title),
 		Body: fmt.Sprintf(`Hi %s,
 
-Someone asked to cancel your place for "%s".
+Someone asked to cancel your spot for "%s".
 
 Your cancellation code is %s
 
-It is valid for %d minutes. Enter it on the event page to give up your place.
+It's valid for %d minutes. Enter it on the event page to give up your spot.
 
-If this was not you, do nothing: your place stays exactly as it is.
+Wasn't you? Do nothing and your spot stays exactly as it is.
 `, name, ev.title, code, int(ttl.Minutes())),
 	}
 }
@@ -52,13 +54,13 @@ If this was not you, do nothing: your place stays exactly as it is.
 func promotionMail(ev eventRow, name, addr string) email.Message {
 	return email.Message{
 		To:      addr,
-		Subject: fmt.Sprintf("You have a seat for %s", ev.title),
+		Subject: fmt.Sprintf("A seat opened up: you're in for %s", ev.title),
 		Body: fmt.Sprintf(`Hi %s,
 
-A seat opened up and it is yours: you are confirmed for "%s" on %s.
+Good news. A seat opened up and it's yours: you're confirmed for "%s" on %s.
 
-Nothing more to do. If you cannot make it, cancel on the event page so the next
-person on the waitlist gets the seat.
+There's nothing more to do. If you can't make it, cancel on the event page so
+the next person on the waitlist gets the seat.
 `, name, ev.title, ev.startsAt.Format(time.RFC1123)),
 	}
 }
@@ -66,13 +68,13 @@ person on the waitlist gets the seat.
 func removalMail(ev eventRow, name, addr string) email.Message {
 	return email.Message{
 		To:      addr,
-		Subject: fmt.Sprintf("Your place for %s has been cancelled", ev.title),
+		Subject: fmt.Sprintf("Your spot for %s has been cancelled", ev.title),
 		Body: fmt.Sprintf(`Hi %s,
 
-The organiser has cancelled your place for "%s" on %s.
+The organiser has cancelled your spot for "%s" on %s.
 
-If you think this is a mistake, contact the organiser. You can sign up again on
-the event page if a seat is free.
+If you think this is a mistake, please contact the organiser. You can sign up
+again on the event page if a seat is free.
 `, name, ev.title, ev.startsAt.Format(time.RFC1123)),
 	}
 }

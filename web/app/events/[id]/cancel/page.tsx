@@ -55,7 +55,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
         if (e.fields) setFields(e.fields);
         else setProblem(e.message);
       } else {
-        setProblem("The connection failed. Nothing has been changed.");
+        setProblem("We couldn't reach the server. Nothing has changed.");
       }
     } finally {
       setBusy(false);
@@ -71,7 +71,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
       setDone({ promoted: result.promotedCount, freedSeat: result.freedSeat });
     } catch (e) {
       setCode("");
-      setProblem(e instanceof ApiError ? e.message : "The connection failed. Nothing has been changed.");
+      setProblem(e instanceof ApiError ? e.message : "We couldn't reach the server. Nothing has changed.");
     } finally {
       setBusy(false);
     }
@@ -99,14 +99,14 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
               </svg>
             </span>
             <h1 className="mt-2 text-[34px] font-bold leading-[1.12] tracking-[-0.022em]">
-              Place Given Up
+              Spot Cancelled
             </h1>
             <p className="text-[15px] leading-[1.45] text-muted">
               {done.promoted > 0
-                ? "The first person on the waitlist has the seat already, and we\u2019ve emailed them."
+                ? "The first person on the waitlist already has the seat, and we\u2019ve emailed them."
                 : done.freedSeat
                   ? "The seat is free again for whoever takes it next."
-                  : "You are off the waitlist. Nobody else moves."}
+                  : "You\u2019re off the waitlist. Nobody else is affected."}
             </p>
           </div>
 
@@ -158,7 +158,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
       <Screen>
         <NavBar back={`/events/${id}`} label="Event" />
         <Body>
-          <Title eyebrow="Step 1 of 2" sub="We'll email a code to make sure the place is yours to give up.">
+          <Title eyebrow="Step 1 of 2" sub="We'll email you a code to confirm the spot is yours.">
             Cancel Your Spot
           </Title>
 
@@ -206,7 +206,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
     <Screen>
       <NavBar back={`/events/${id}`} label="Event" />
       <Body>
-        <Title eyebrow="Step 2 of 2" sub={`Code sent to ${email.trim()}`}>
+        <Title eyebrow="Step 2 of 2" sub={`We sent a cancellation code to ${email.trim()}`}>
           Cancel Your Spot
         </Title>
 
@@ -214,7 +214,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
           <CodeInput value={code} onChange={setCode} onComplete={(c) => void confirm(c)} disabled={busy} label="Cancellation code" />
           <DemoCode code={demo} onFill={setCode} />
           <p className="text-center text-[13px] leading-[1.4] text-muted">
-            If that address has a place, the code is on its way. Entering it gives the place up.
+            If that address is registered, the code is on its way. Entering it cancels the spot.
           </p>
         </div>
 
@@ -224,7 +224,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
       <Footer
         primary={
           <Button variant="danger" onClick={() => void confirm(code)} disabled={code.length !== 6} busy={busy}>
-            Give Up My Spot
+            Cancel My Spot
           </Button>
         }
         secondary={

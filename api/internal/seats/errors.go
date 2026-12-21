@@ -43,18 +43,18 @@ func notFound(code, detail string) *Error {
 }
 
 var (
-	ErrEventNotFound  = notFound("event_not_found", "No event with that id.")
-	ErrSignupNotFound = notFound("signup_not_found", "No signup with that id.")
-	ErrEventStarted   = conflict("event_started", "This event has already started, so signups and cancellations are closed.")
-	ErrDuplicateEmail = conflict("duplicate_signup", "That email already has a place for this event. Cancel it first if you want to sign up again.")
-	ErrAlreadyDone    = conflict("already_verified", "This signup is already verified.")
-	ErrNotPending     = conflict("not_pending", "This signup is no longer waiting for a code. Sign up again to get a new place.")
-	ErrHoldExpired    = conflict("hold_expired", "The 10 minutes ran out and the place was released. Sign up again to get a new one.")
-	ErrCodeExpired    = badRequest("code_expired", "That code has expired. Ask for a new one.")
-	ErrCodeUsed       = badRequest("invalid_code", "That code is not valid.")
-	ErrTooManyTries   = badRequest("too_many_attempts", "Too many wrong codes. Ask for a new code and try again.")
-	ErrAlreadyRemoved = conflict("already_removed", "That place is already cancelled or expired.")
-	ErrUnauthorized   = &Error{Code: "unauthorized", Status: http.StatusUnauthorized, Detail: "This endpoint needs the organiser token."}
+	ErrEventNotFound  = notFound("event_not_found", "We couldn't find that event.")
+	ErrSignupNotFound = notFound("signup_not_found", "We couldn't find that registration.")
+	ErrEventStarted   = conflict("event_started", "This event has already started. Sign-ups and cancellations are closed.")
+	ErrDuplicateEmail = conflict("duplicate_signup", "This email is already registered for this event. Cancel that spot first if you want to sign up again.")
+	ErrAlreadyDone    = conflict("already_verified", "This spot is already confirmed.")
+	ErrNotPending     = conflict("not_pending", "This spot is no longer waiting for a code. Sign up again to get a new one.")
+	ErrHoldExpired    = conflict("hold_expired", "Your 10-minute hold ran out and the seat went back. Sign up again to get a new one.")
+	ErrCodeExpired    = badRequest("code_expired", "That code has expired. Request a new one.")
+	ErrCodeUsed       = badRequest("invalid_code", "That code isn't valid.")
+	ErrTooManyTries   = badRequest("too_many_attempts", "Too many incorrect codes. Request a new one and try again.")
+	ErrAlreadyRemoved = conflict("already_removed", "That spot has already been cancelled or has expired.")
+	ErrUnauthorized   = &Error{Code: "unauthorized", Status: http.StatusUnauthorized, Detail: "This action needs a valid organiser token."}
 )
 
 // ErrInvalidCode carries how many tries are left, so the user knows when the
@@ -63,7 +63,7 @@ func ErrInvalidCode(attemptsLeft int) *Error {
 	return &Error{
 		Code:   "invalid_code",
 		Status: http.StatusBadRequest,
-		Detail: fmt.Sprintf("That code is not valid. %d tries left before the place is released.", attemptsLeft),
+		Detail: fmt.Sprintf("That code isn't valid. %d tries left before the spot is released.", attemptsLeft),
 	}
 }
 
@@ -72,7 +72,7 @@ func ErrResendTooSoon(wait time.Duration) *Error {
 	return &Error{
 		Code:       "resend_too_soon",
 		Status:     http.StatusTooManyRequests,
-		Detail:     "A code was sent recently. Wait a moment before asking for another one.",
+		Detail:     "We sent a code recently. Wait a moment before requesting another.",
 		RetryAfter: wait,
 	}
 }
@@ -82,7 +82,7 @@ func ErrValidation(fields map[string]string) *Error {
 	return &Error{
 		Code:   "validation_failed",
 		Status: http.StatusBadRequest,
-		Detail: "Some fields are missing or invalid.",
+		Detail: "Some details are missing or invalid.",
 		Fields: fields,
 	}
 }

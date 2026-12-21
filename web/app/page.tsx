@@ -12,14 +12,14 @@ export default function Home() {
     <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-5 py-14">
       <header>
         <h1 className="text-[40px] font-bold leading-[1.08] tracking-[-0.025em]">
-          Seats that never
+          Book your seat.
           <br />
-          go to two people
+          We&rsquo;ll hold it.
         </h1>
         <p className="mt-4 text-[17px] leading-[1.5] text-muted">
-          Limited seats, a verified email and a waitlist that moves by itself. A seat is held for ten
-          minutes while you enter the six-digit code we send you; if the event is full you join the
-          queue and the next free seat is yours.
+          Seats are limited. Reserve one and we hold it for 10 minutes while you confirm your email.
+          If the event is full, join the waitlist &mdash; the next seat to open is yours,
+          automatically.
         </p>
       </header>
 
@@ -27,19 +27,19 @@ export default function Home() {
         <Card
           href={`/events/${OPEN_EVENT_ID}`}
           title="Go meetup: concurrency in practice"
-          sub="Sample event with seats free — reserve one"
+          sub="Sample event · Seats available"
         />
         <Card
           href={`/events/${DEMO_EVENT_ID}`}
           title="Moviq Connect: product demo night"
-          sub="Sample event that is full — join the waitlist"
+          sub="Sample event · Full, waitlist open"
         />
-        <Card href="/admin" title="Organiser" sub="Create events and see who is coming" />
+        <Card href="/admin" title="Organiser dashboard" sub="Create events and manage attendees" />
       </section>
 
       <p className="mt-10 text-[13px] leading-[1.5] text-faint">
-        Codes arrive by email and never as a link to click. An event page shows how many seats are
-        taken and how many people are waiting, never who they are.
+        We email a 6-digit code, never a link to click. Event pages show how many seats are taken
+        and how many people are waiting &mdash; never who they are.
       </p>
     </div>
   );

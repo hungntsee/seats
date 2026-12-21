@@ -78,14 +78,14 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
             return;
           }
           setProblem(
-            "That email already has a place for this event. Check your inbox for the code, or give the place up from the link at the bottom of the event page.",
+            "This email is already registered for this event. Check your inbox for the code, or cancel your spot from the link at the bottom of the event page.",
           );
           return;
         }
         setProblem(e.message);
         return;
       }
-      setProblem("The connection failed. Nothing has been changed, so you can try again.");
+      setProblem("We couldn't reach the server. Nothing has changed \u2014 please try again.");
     }
   }
 
@@ -110,8 +110,8 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
               ) : (
                 <>
                   This event is full. Join now and you&rsquo;re{" "}
-                  <strong className="font-semibold text-ink">{ordinal(queueLength + 1)} in line</strong>. If
-                  a seat opens up, it&rsquo;s yours automatically.
+                  <strong className="font-semibold text-ink">{ordinal(queueLength + 1)} in line</strong>{" "}
+                  &mdash; if a seat opens up, it&rsquo;s yours automatically.
                 </>
               )
             }
@@ -187,7 +187,7 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
         }
         primary={
           <Button onClick={() => void submit()} disabled={!ready} busy={busy}>
-            {open ? "Hold My Seat" : "Continue"}
+            {open ? "Hold My Seat" : "Join the Waitlist"}
           </Button>
         }
       />

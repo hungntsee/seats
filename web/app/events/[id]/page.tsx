@@ -73,24 +73,24 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
             ))}
           </Rows>
           <GroupNote>
-            Who is attending{open ? "" : " or waiting"} is visible only to the organiser.
+            Only the organiser can see who&rsquo;s attending{open ? "" : " or waiting"}.
           </GroupNote>
         </section>
 
         {onlyHolds ? (
           <p className="text-[13px] leading-[1.4] text-muted">
-            Every seat is taken or being held while someone enters their code. Holds last ten
-            minutes, so joining the queue is how you get the next one that lapses.
+            Every seat is taken or on hold while someone confirms their email. Holds expire after
+            10 minutes &mdash; join the waitlist and the next seat to open is yours.
           </p>
         ) : null}
 
         {!spot && !started ? (
           <p className="text-[13px] leading-[1.4] text-muted">
-            Signed up on another device?{" "}
+            Already registered on another device?{" "}
             <Link href={`/events/${id}/cancel`} className="text-accent">
-              Give up your place
+              Cancel your spot
             </Link>{" "}
-            with the email you used.
+            using the email you signed up with.
           </p>
         ) : null}
       </Body>
@@ -99,7 +99,7 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
         primary={
           started ? (
             <Button variant="secondary" disabled>
-              This event has started
+              Registration closed
             </Button>
           ) : (
             <Link
@@ -126,13 +126,13 @@ function steps(open: boolean) {
   return open
     ? [
         { title: "Reserve your seat", sub: "We hold it for you for 10 minutes" },
-        { title: "Enter the 6-digit code", sub: "Proves the email is yours" },
-        { title: "You're in", sub: "Your seat is confirmed right away" },
+        { title: "Enter your 6-digit code", sub: "Confirms the email is yours" },
+        { title: "You're in", sub: "Your seat is confirmed straight away" },
       ]
     : [
-        { title: "Join the waitlist", sub: "Name and email, nothing else" },
-        { title: "Enter the 6-digit code", sub: "Proves the email is yours" },
-        { title: "Get the next free seat", sub: "Automatically, and we email you" },
+        { title: "Join the waitlist", sub: "Just your name and email" },
+        { title: "Enter your 6-digit code", sub: "Confirms the email is yours" },
+        { title: "Get the next seat that opens", sub: "Automatically, and we'll email you" },
       ];
 }
 
@@ -170,8 +170,8 @@ function NotFound({ error, onRetry }: { error: ApiError | Error; onRetry: () => 
           </h1>
           <p className="mx-auto mt-3 max-w-[32ch] text-[15px] leading-[1.45] text-muted">
             {retryable
-              ? "The connection to the server failed. Nothing has been changed."
-              : "This link does not point at an event. It may have been mistyped, or the event may have been removed."}
+              ? "We couldn't reach the server. Nothing has changed \u2014 please try again."
+              : "This link doesn't lead to an event. It may have been mistyped, or the event may have been removed."}
           </p>
         </div>
       </Body>
@@ -184,14 +184,14 @@ function NotFound({ error, onRetry }: { error: ApiError | Error; onRetry: () => 
               href="/"
               className="press inline-flex min-h-[50px] w-full items-center justify-center rounded-[var(--radius-button)] bg-accent text-[17px] font-semibold text-on-accent"
             >
-              Go to Seats
+              Back to Seats
             </Link>
           )
         }
         secondary={
           retryable ? (
             <Link href="/" className="press inline-flex min-h-11 items-center text-[17px] text-accent">
-              Go to Seats
+              Back to Seats
             </Link>
           ) : null
         }

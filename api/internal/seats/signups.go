@@ -38,10 +38,10 @@ func (s *Service) Submit(ctx context.Context, eventID string, in SubmitInput) (*
 	addr := normalizeEmail(in.Email)
 	fields := map[string]string{}
 	if name == "" || len([]rune(name)) > 100 {
-		fields["name"] = "Give a name of 1 to 100 characters."
+		fields["name"] = "Enter your name, up to 100 characters."
 	}
 	if !validEmail(addr) {
-		fields["email"] = "Give a valid email address."
+		fields["email"] = "Enter a valid email address."
 	}
 	if len(fields) > 0 {
 		return nil, ErrValidation(fields)
@@ -326,7 +326,7 @@ func (s *Service) Resend(ctx context.Context, signupID string) (*ResendResult, e
 			return nil, err
 		}
 		result = &ResendResult{
-			Message:  "A new code is on its way. It does not extend the hold.",
+			Message:  "A new code is on its way. It doesn't extend your hold.",
 			DemoCode: s.demoCode(code),
 		}
 		messages = append(messages, codeMail(ev, row.name, row.email, code, expiry.Sub(now), row.status == StatusHeld))
@@ -458,16 +458,16 @@ func validCode(code string) bool {
 
 func submitMessage(status string, holdTTL time.Duration) string {
 	if status == StatusHeld {
-		return fmt.Sprintf("A seat is held for you for %d minutes. Enter the code we emailed you to confirm it.", int(holdTTL.Minutes()))
+		return fmt.Sprintf("We're holding a seat for you for %d minutes. Enter the code we emailed you to confirm it.", int(holdTTL.Minutes()))
 	}
-	return "The event is full. Enter the code we emailed you to take your place on the waitlist."
+	return "This event is full. Enter the code we emailed you to take your place on the waitlist."
 }
 
 func verifyMessage(status string) string {
 	if status == StatusConfirmed {
-		return "You are confirmed. See you there."
+		return "You're confirmed. See you there."
 	}
-	return "You are on the waitlist. We will email you if a seat opens up."
+	return "You're on the waitlist. We'll email you as soon as a seat opens up."
 }
 
 // GetSignup is what the ticket screen polls: where this one place stands.

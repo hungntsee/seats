@@ -30,10 +30,10 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
           return;
         }
         if (e instanceof ApiError && e.status === 404) {
-          setFailure("That event does not exist.");
+          setFailure("We couldn't find that event.");
           return;
         }
-        setFailure("Could not load the event.");
+        setFailure("We couldn't load this event. Check your connection and try again.");
       }
     },
     [id, reject],
@@ -49,7 +49,7 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
   async function remove(person: Attendee) {
     if (!token) return;
     const confirmed = window.confirm(
-      `Remove ${person.name} from this event?\n\nThey are emailed that their place is cancelled. If this frees a seat, the first person on the waitlist gets it.`,
+      `Remove ${person.name} from this event?\n\nWe\u2019ll email them that their spot has been cancelled. If this frees a seat, the first person on the waitlist gets it.`,
     );
     if (!confirmed) return;
 
@@ -64,7 +64,7 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
         reject();
         return;
       }
-      setOutcome(e instanceof ApiError ? e.message : "Removing them failed. Nothing has been changed.");
+      setOutcome(e instanceof ApiError ? e.message : "We couldn't remove them. Nothing has changed.");
     } finally {
       setRemoving(null);
     }
@@ -98,8 +98,8 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat value={event.capacity} label="Capacity" />
               <Stat value={event.seatsTaken} label="Confirmed" />
-              <Stat value={event.seatsOnHold} label="Held, code not entered" />
-              <Stat value={event.waitlist.length} label="Waiting" />
+              <Stat value={event.seatsOnHold} label="Held, awaiting code" />
+              <Stat value={event.waitlist.length} label="On waitlist" />
             </div>
 
             {outcome ? <Notice>{outcome}</Notice> : null}
@@ -138,8 +138,8 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
                   ))}
                 </Rows>
                 <GroupNote>
-                  These seats are held while someone enters their code. A hold that is not used runs
-                  out after ten minutes and the seat goes back.
+                  These seats are held while someone confirms their email. An unused hold expires
+                  after 10 minutes and the seat goes back.
                 </GroupNote>
               </section>
             ) : null}
@@ -149,7 +149,7 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
               <Rows>
                 {event.waitlist.length === 0 ? (
                   <Row>
-                    <span className="py-2 text-[15px] text-muted">Nobody is waiting.</span>
+                    <span className="py-2 text-[15px] text-muted">Nobody is on the waitlist yet.</span>
                   </Row>
                 ) : (
                   event.waitlist.map((person) => (

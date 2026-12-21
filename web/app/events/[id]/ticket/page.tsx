@@ -172,7 +172,8 @@ function Waiting({
             {ahead === 0 ? "You're next in line" : `${ahead} ${ahead === 1 ? "person" : "people"} ahead of you`}
           </div>
           <p className="mt-2 text-[15px] leading-[1.4] text-muted">
-            This updates by itself. When a seat frees up, it&rsquo;s yours and we email you.
+            This page updates on its own. When a seat opens up it&rsquo;s yours, and we&rsquo;ll
+            email you.
           </p>
         </section>
 
@@ -191,7 +192,7 @@ function Waiting({
               <span className="text-[17px] text-muted">{event ? time(event.startsAt) : "—"}</span>
             </Row>
           </Rows>
-          <GroupNote>Keep this page open, or come back to it from the event page any time.</GroupNote>
+          <GroupNote>Keep this page open, or come back to it from the event page at any time.</GroupNote>
         </section>
       </Body>
 
@@ -224,11 +225,11 @@ function Gone({ eventId, status }: { eventId: string; status: "expired" | "cance
           <Title
             sub={
               status === "cancelled"
-                ? "This place has been cancelled. You can sign up again if a seat is free."
-                : "The ten minutes ran out before the code was entered, so the place went back. You can sign up again."
+                ? "This spot has been cancelled. You can sign up again if a seat is free."
+                : "Your 10-minute hold ran out before the code was entered, so the seat went back. You can sign up again."
             }
           >
-            {status === "cancelled" ? "Place cancelled" : "Place released"}
+            {status === "cancelled" ? "Spot Cancelled" : "Hold Expired"}
           </Title>
         </div>
       </Body>
