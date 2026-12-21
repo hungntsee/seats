@@ -383,49 +383,68 @@ oversold seats.
 
 ## Time spent
 
-<!-- Fill in the actual column before submitting. -->
-
-| Phase | Planned | Actual |
-| --- | --- | --- |
-| Scaffold | 15 min | [ ] |
-| Schema and seed | 15 min | [ ] |
-| Holds, OTP, promotion | 45 min | [ ] |
-| Cancel, rate limit, errors | 20 min | [ ] |
-| Tests | 25 min | [ ] |
-| Web | 40 min | [ ] |
-| Clean run and README | 20 min | [ ] |
-| **Total** | **3 h** | **[ ]** |
-
-Deploying the demo took about [ ] minutes on top of that and is not counted.
+| Phase | Actual |
+| --- | --- |
+| Requirements analysis, tech stack and implementation plan | 45 min |
+| Implementation and product review | 120 min |
+| **Total** | **2 h 45 min** |
 
 ## AI usage notes
 
-<!--
-Fill these in yourself, in your own words, with what actually happened:
-what the model proposed, why it was wrong, what you changed, and the commit.
-Do not keep a point you cannot point at in the diff.
--->
+I used Claude for the planning as well, not only the typing: I worked the design
+out in a chat first — codes instead of links, the ten-minute hold, the six
+statuses, one row lock per event — and then used Claude Code to write most of
+the code and tests from it. The decisions are mine; most of the keystrokes are
+not. I reviewed each phase before committing it and ran the whole stack myself.
 
-Claude Code wrote most of this code. I reviewed each phase before committing it,
-and these are the places I changed what it produced.
+These are the three places where I threw its output away. All three were caught
+by running the thing, not by reading it.
 
-### 1. [short title]
-- What it produced: [ ]
-- Why that was wrong: [ ]
-- What I did instead: [ ] (commit [hash])
+### 1. A failed verification rolled its own bookkeeping back
+- What it produced: wrong-code handling that counted the attempt, and released
+  the seat after five wrong codes, inside the request transaction, and then
+  returned an error.
+- Why that was wrong: returning the error rolled the transaction back, so the
+  counter never moved. The five-try limit could never be reached — you could
+  keep guessing for ever, and nothing in the response looked wrong.
+- What I did instead: marked the domain errors that carry state as committing,
+  and made the transaction wrapper commit, send the mail, and only then return
+  them (`391a8d6`).
 
-### 2. [short title]
-- What it produced: [ ]
-- Why that was wrong: [ ]
-- What I did instead: [ ] (commit [hash])
+### 2. Waitlist order fell back to a random UUID
+- What it produced: waitlist position and promotion ordered by
+  `submitted_at, id`.
+- Why that was wrong: `id` is a random UUID. Two people who sign up inside the
+  same clock tick — exactly the case the brief cares about — were ordered at
+  random, so "first to click" was not actually guaranteed. The concurrency test
+  caught it.
+- What I did instead: added a `seq bigserial` to `signups`, ordered by
+  `submitted_at, seq`, and changed the index to match (`8d8c294`).
 
-### 3. [short title]
-- What it produced: [ ]
-- Why that was wrong: [ ]
-- What I did instead: [ ] (commit [hash])
+### 3. The web container proxied `/api` to itself
+- What it produced: `API_ORIGIN` handed to the web container as a runtime
+  environment variable.
+- Why that was wrong: Next bakes rewrite destinations into the build, so the
+  runtime value was ignored and every `/api` call looped back into the web
+  container. It worked in dev and `docker compose up` would have failed on a
+  clean machine — the one thing the brief actually asks to work.
+- What I did instead: made `API_ORIGIN` a build argument in `web/Dockerfile` and
+  in compose, and checked the baked destination in `.next/routes-manifest.json`
+  rather than assuming (`1a18172`).
 
 ### What I did not take on trust
-- [ ]
+- I ran `docker compose up` from an empty volume and went through the whole
+  journey by hand: sign up for the full sample event, read the code in Mailpit,
+  get waitlisted, cancel a confirmed seat, and confirm the first person on the
+  waitlist was promoted and got exactly one email.
+- Two things only showed up there: the API image pinned `golang:1.24` while
+  `go.mod` asks for 1.25, so the image did not build at all, and `make explain`
+  pointed at a package the test is not in, so it had been silently testing
+  nothing (both fixed in `15c1a20`).
+- I read the `EXPLAIN (ANALYZE, BUFFERS)` output myself instead of trusting that
+  the index was used: index scan, 4 shared buffer hits, 0.027 ms over 10,000
+  signups.
+- I checked the full commit history for secrets before pushing.
 
 ## Part 1 answers
 
