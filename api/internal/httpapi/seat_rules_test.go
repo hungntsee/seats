@@ -318,10 +318,13 @@ func TestCancellingNeedsTheCodeAndEmailsAreUnique(t *testing.T) {
 	}
 }
 
-// The event page is public, so it must never leak an address.
-func TestEventPageNeverShowsEmails(t *testing.T) {
+// The event page is public: anyone with the link opens it, so it must carry
+// nobody's name and nobody's address. The names here are distinctive on
+// purpose, so the check is a search of the whole response rather than a look
+// at the fields this version happens to return.
+func TestEventPageNeverShowsNamesOrEmails(t *testing.T) {
 	app := newApp(t)
-	eventID := app.createEvent("No emails on the page", 1)
+	eventID := app.createEvent("Nobody named on the page", 1)
 	app.signUpAndVerify(eventID, "Confirmed Person", "confirmed@example.com")
 	app.signUpAndVerify(eventID, "Waiting Person", "waiting@example.com")
 
@@ -334,10 +337,24 @@ func TestEventPageNeverShowsEmails(t *testing.T) {
 	n, _ := resp.Body.Read(buf)
 	body := string(buf[:n])
 
-	for _, needle := range []string{"@", "confirmed@example.com", "waiting@example.com"} {
+	for _, needle := range []string{
+		"@", "confirmed@example.com", "waiting@example.com",
+		"Confirmed Person", "Waiting Person", "Person",
+	} {
 		if contains(body, needle) {
 			t.Fatalf("the event page contains %q:\n%s", needle, body)
 		}
+	}
+
+	// The organiser's view of the same event is where those names live.
+	_, admin := app.getWith("/api/v1/admin/events/"+eventID, adminHeader())
+	confirmed, _ := admin["confirmed"].([]any)
+	if len(confirmed) != 1 {
+		t.Fatalf("the organiser should see the one confirmed attendee: %v", admin["confirmed"])
+	}
+	person, _ := confirmed[0].(map[string]any)
+	if person["name"] != "Confirmed Person" || person["email"] != "confirmed@example.com" {
+		t.Fatalf("the organiser's view should name the attendee: %v", person)
 	}
 }
 

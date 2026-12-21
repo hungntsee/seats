@@ -217,6 +217,16 @@ func (a *app) signUp(eventID, name, addr string) (string, string) {
 	return body["signupId"].(string), body["status"].(string)
 }
 
+// signUpWith takes the whole body, for the events that ask for an age.
+func (a *app) signUpWith(eventID, body string) (string, string) {
+	a.t.Helper()
+	status, out := a.post("/api/v1/events/"+eventID+"/signups", body)
+	if status != http.StatusCreated {
+		a.t.Fatalf("signup: status %d, body %v", status, out)
+	}
+	return out["signupId"].(string), out["status"].(string)
+}
+
 // codeFor reads the newest code out of the mail sent to an address, the way a
 // person would read it out of their inbox.
 func (a *app) codeFor(addr string) string {
