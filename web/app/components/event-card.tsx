@@ -94,11 +94,13 @@ function Seats({ event }: { event: EventView }) {
           <span>
             <strong className="font-semibold">{waiting}</strong> <span className="text-muted">waiting</span>
           </span>
-        ) : (
+        ) : event.capacity > 20 ? (
+          // With a bar instead of boxes the left side says how many are left,
+          // so this side says how many are gone. With boxes it would repeat it.
           <span className="text-muted">
             {taken} of {event.capacity} taken
           </span>
-        )}
+        ) : null}
       </div>
     </div>
   );

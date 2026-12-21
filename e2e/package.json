@@ -1,0 +1,12 @@
+{
+  "name": "seats-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The one journey that crosses both sides of the app.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
