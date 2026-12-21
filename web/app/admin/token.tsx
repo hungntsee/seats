@@ -65,7 +65,7 @@ export function TokenGate({ onToken, problem }: { onToken: (token: string) => vo
       >
         <Field
           label="Organiser token"
-          hint="ADMIN_TOKEN from the environment. Under docker compose it is local-admin-token-not-for-production."
+          hint="The ADMIN_TOKEN this deployment was started with. The README says where to find it when you are running Seats yourself."
         >
           <input
             className={inputClass}
