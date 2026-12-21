@@ -63,8 +63,10 @@ services:
         # Empty: the browser calls /api on the web origin and next.config.ts
         # rewrites it to the api container, so there is no CORS to configure.
         NEXT_PUBLIC_API_BASE_URL: ""
+        # Build-time, not runtime: Next bakes rewrite destinations into the
+        # build.
+        API_ORIGIN: http://api:8080
     environment:
-      API_ORIGIN: http://api:8080
       NEXT_TELEMETRY_DISABLED: "1"
     ports:
       - "3000:3000"
