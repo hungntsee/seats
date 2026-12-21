@@ -52,3 +52,8 @@ its length leaks from the comparison. What follows from that:
   stripped of CR and LF so a crafted name cannot inject one, and the container
   runs as a non-root user.
 
+- **Dependency advisories**: `npm audit` reports nothing in `web/` or `e2e/`.
+  Next 15 pins `postcss` to a version with four advisories against it, so
+  `web/package.json` carries an `overrides` entry that raises it to the patched
+  8.5.x the project already uses at the top level. That keeps Next on its
+  current major; the build and the e2e journey run on the overridden version.
