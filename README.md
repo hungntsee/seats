@@ -6,25 +6,17 @@ event is full, and cancelling hands the seat to the next person automatically.
 
 Built as the Moviq Connect fullstack assessment.
 
-<!-- Before submitting: either the demo below is live, or delete this block. -->
-
-> **Live demo:** https://seats.nguyentienhung.website
->
-> **The first click can take about a minute.** The API runs on Render's free
-> plan, which puts it to sleep after 15 idle minutes. The first request after
-> that waits while it starts again, and the page says "Starting the server,
-> this can take up to a minute". After that it answers normally. Running it
-> locally with `docker compose up` has no such delay.
->
-> In the demo, codes are sent as real emails, so use an inbox you can open.
-
-## Run it locally
+## Run it
 
 You need Docker, and nothing else.
 
 ```bash
 docker compose up
 ```
+
+That brings up four containers: PostgreSQL, the API, the web app, and Mailpit,
+which catches every email the app sends so you can read the codes. No account,
+no API key, no `.env` to write first.
 
 - Web: <http://localhost:3000>. The home page links to a seeded event that is
   already full with two people waiting, so the waitlist and the promotion are
@@ -34,8 +26,11 @@ docker compose up
   leaves your machine; every code the app sends lands here.
 
 The values in `docker-compose.yml` are local-only and deliberately in the file,
-so there is no `.env` to write first. `.env.example` lists the settings a
-deployed instance needs, and `DEPLOY.md` covers the free-plan hosting.
+so a reviewer needs nothing before `docker compose up`. `.env.example`
+documents every setting the API reads, for running it outside compose.
+
+To start over from an empty database: `docker compose down -v && docker compose up`,
+or `make fresh`.
 
 ### Try the interesting part in a minute
 
@@ -114,7 +109,9 @@ The brief leaves some things open. These are the calls I made.
 **Go rather than .NET for the API.** The job description prefers Go, and the
 shape of this problem (one row lock, one partial unique index, a handful of
 endpoints) is the same in either. The standard library covers the HTTP routing,
-the SMTP client and the crypto, so the dependency list is one line: `pgx`.
+the SMTP client and the crypto, so the dependency list is one line: `pgx`. The
+API image is built on `scratch`: a static binary and a CA bundle, 15 MB, with
+no package manager or shell in it.
 
 **PostgreSQL only, no Redis or queue.** Seat holds need transactions and row
 locks, which is exactly what a relational database is for. There is no
@@ -263,11 +260,12 @@ is. What follows from that:
   names only.
 - **Per-IP rate limits** on the endpoints that send mail (5 per 10 minutes) and
   the ones that check codes (20), both with `Retry-After`. The client address is
-  read from `X-Forwarded-For` only for the number of proxy hops the operator
-  trusts, so nobody can fake their address with a header.
+  read from `X-Forwarded-For` only for as many proxy hops as the operator says
+  are trustworthy (`TRUSTED_PROXY_HOPS`, 0 under compose), so nobody can fake
+  their address with a header.
 - **Secrets only ever come from the environment.** The repository holds
-  `.env.example` and nothing else; `render.yaml` marks the three real secrets
-  `sync:false` so Render asks for them.
+  `.env.example` and nothing else. The only credentials in the repo are the
+  throwaway ones compose uses on your own machine.
 - Bodies are capped at 16 KB, unknown JSON fields are rejected, mail headers are
   stripped of CR and LF so a crafted name cannot inject one, and the container
   runs as a non-root user.
@@ -336,9 +334,15 @@ oversold seats.
   the app only needs data rights.
 - **Pagination.** Attendee lists are returned whole, which is fine for a few
   hundred and wrong for a few thousand.
-- **No end-to-end browser test.** The flows were checked by hand and through
-  the API; a Playwright run over sign up, verify and cancel would be next.
+- **No end-to-end browser test.** The flows were checked by hand in the browser
+  and through the API; a Playwright run over sign up, verify and cancel would
+  be next.
 - **No captcha.** Somebody with many real inboxes can still hold several seats.
+- **Not deployed anywhere.** It runs with one command on your machine, which is
+  what the brief asks for. Putting it on a host would mean a managed
+  PostgreSQL, a real SMTP provider in place of Mailpit, `TRUSTED_PROXY_HOPS`
+  set to match the proxy in front, and `CORS_ALLOWED_ORIGINS` set to the web
+  app's origin. The settings are all there; nothing in the code would change.
 
 ## Time spent
 

@@ -1,7 +1,7 @@
 // One place that knows how to call the API and how to read its errors.
 
-// Locally this is empty and requests go to /api/... on this origin, which
-// next.config.ts proxies to the API. On Vercel it is the API's own host.
+// Empty under compose: requests go to /api/... on this origin, which
+// next.config.ts proxies to the API. Set only if the API is hosted elsewhere.
 const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 /** An RFC 9457 problem document, which is what every API error looks like. */

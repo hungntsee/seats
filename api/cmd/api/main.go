@@ -45,8 +45,8 @@ func run(log *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	// Neon's free tier suspends an idle database, so the first connection after
-	// a quiet spell can take a few seconds.
+	// On a first `docker compose up` the database may still be initialising, and
+	// a hosted one may be waking from idle. Wait rather than crash-loop.
 	if err := store.WaitReady(ctx, pool, 60*time.Second, log); err != nil {
 		return err
 	}
