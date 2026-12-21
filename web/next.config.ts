@@ -1,0 +1,23 @@
+import type { NextConfig } from "next";
+
+// Locally and in docker compose the browser only ever talks to this app: /api/*
+// is proxied to the API container, so there is no CORS to configure and no API
+// address to put in the client bundle.
+//
+// On Vercel the API is on another host, so NEXT_PUBLIC_API_BASE_URL is set at
+// build time and the browser calls it directly; the API allows that one origin.
+const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:8080";
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  // Produces a small self-contained server for the docker image.
+  output: "standalone",
+  async rewrites() {
+    if (process.env.NEXT_PUBLIC_API_BASE_URL) {
+      return [];
+    }
+    return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
+  },
+};
+
+export default nextConfig;
