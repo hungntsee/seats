@@ -2,9 +2,12 @@
 
 import type { ReactNode } from "react";
 
+/** A grouped-inset block: the content sits on an elevated surface, no border. */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-line bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+    <section
+      className={`rounded-[var(--radius-card)] bg-elevated p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${className}`}
+    >
       {children}
     </section>
   );
@@ -23,11 +26,11 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium">{label}</span>
+      <span className="mb-2 block text-[13px] font-medium text-muted">{label}</span>
       {children}
-      {hint && !error && <span className="mt-1.5 block text-xs text-muted">{hint}</span>}
+      {hint && !error && <span className="mt-2 block text-[13px] text-faint">{hint}</span>}
       {error && (
-        <span className="mt-1.5 block text-xs text-red-600" role="alert">
+        <span className="mt-2 block text-[13px] text-danger" role="alert">
           {error}
         </span>
       )}
@@ -35,8 +38,9 @@ export function Field({
   );
 }
 
+/* Filled rather than outlined, and tall enough to be an easy tap target. */
 export const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:bg-gray-50 disabled:text-muted";
+  "w-full min-h-11 rounded-[var(--radius-field)] border border-transparent bg-fill px-3.5 py-2.5 text-[17px] text-ink outline-none transition-colors duration-200 placeholder:text-faint focus:border-accent focus:bg-elevated disabled:opacity-50";
 
 export function Button({
   children,
@@ -46,16 +50,19 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { pending?: boolean; variant?: "primary" | "ghost" }) {
   const styles =
     variant === "primary"
-      ? "bg-accent text-white hover:brightness-110"
-      : "border border-line bg-white hover:bg-gray-50";
+      ? "bg-accent text-white hover:opacity-90"
+      : "bg-fill text-accent hover:bg-fill-strong";
   return (
     <button
       {...props}
       disabled={props.disabled || pending}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${styles} ${props.className ?? ""}`}
+      className={`press inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-field)] px-5 text-[15px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${styles} ${props.className ?? ""}`}
     >
       {pending && (
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+        <span
+          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          aria-hidden
+        />
       )}
       {children}
     </button>
@@ -65,12 +72,15 @@ export function Button({
 /** A problem document's message, shown as it came from the API. */
 export function Notice({ kind, children }: { kind: "error" | "info" | "success"; children: ReactNode }) {
   const styles = {
-    error: "border-red-200 bg-red-50 text-red-800",
-    info: "border-line bg-accent-soft text-ink",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    error: "bg-danger-soft text-danger",
+    info: "bg-accent-soft text-accent",
+    success: "bg-success-soft text-success",
   }[kind];
   return (
-    <p role={kind === "error" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${styles}`}>
+    <p
+      role={kind === "error" ? "alert" : "status"}
+      className={`rounded-[var(--radius-field)] px-3.5 py-3 text-[15px] ${styles}`}
+    >
       {children}
     </p>
   );
@@ -93,14 +103,120 @@ export function StatusPill({ status }: { status: string }) {
     queued: "In the queue",
   };
   const tone: Record<string, string> = {
-    confirmed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    waitlisted: "bg-amber-50 text-amber-800 ring-amber-200",
-    held: "bg-accent-soft text-accent ring-accent/20",
-    queued: "bg-gray-50 text-muted ring-line",
+    confirmed: "bg-success-soft text-success",
+    waitlisted: "bg-warning-soft text-warning",
+    held: "bg-accent-soft text-accent",
+    queued: "bg-fill text-muted",
   };
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${tone[status] ?? tone.queued}`}>
+    <span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-medium ${tone[status] ?? tone.queued}`}>
       {label[status] ?? status}
     </span>
+  );
+}
+
+/** A horizontal progress bar for seats taken out of capacity. */
+export function Meter({ value, max }: { value: number; max: number }) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div
+      className="h-1.5 w-full overflow-hidden rounded-full bg-fill"
+      role="progressbar"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={max}
+    >
+      <div
+        className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-spring)]"
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+/** Where the person is in a flow: numbered, with the current step marked. */
+export function Steps({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <ol className="flex items-center gap-2" aria-label="Progress">
+      {steps.map((label, i) => {
+        const done = i < current;
+        const now = i === current;
+        return (
+          <li key={label} className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              aria-current={now ? "step" : undefined}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${
+                done ? "bg-success text-white" : now ? "bg-accent text-white" : "bg-fill text-faint"
+              }`}
+            >
+              {done ? "✓" : i + 1}
+            </span>
+            <span className={`truncate text-[13px] ${now ? "font-medium text-ink" : "text-faint"}`}>{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Initials on a neutral disc, so a list of names reads as people. */
+export function Avatar({ name }: { name: string }) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+  return (
+    <span
+      aria-hidden
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-[13px] font-medium text-muted"
+    >
+      {initials}
+    </span>
+  );
+}
+
+/**
+ * A panel that slides up over the page for a secondary task, so it does not
+ * compete with the main action for space on the page.
+ */
+export function Sheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/25 p-0 sm:items-center sm:p-6"
+      onClick={onClose}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="sheet-enter w-full max-w-md rounded-t-[var(--radius-sheet)] bg-elevated p-6 shadow-[var(--shadow-float)] sm:rounded-[var(--radius-sheet)]"
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 className="text-[20px] font-semibold tracking-[-0.01em]">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="press flex h-8 w-8 items-center justify-center rounded-full bg-fill text-muted"
+          >
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }

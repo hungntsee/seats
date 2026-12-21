@@ -30,7 +30,7 @@ export default function CreateEventPage() {
     setPending(true);
     setError(null);
     setFieldErrors({});
-    // Free hosting sleeps after 15 idle minutes; after 3 seconds, say so.
+    // A cold start can take a few seconds; after 3, say so.
     const wakeTimer = setTimeout(() => setWaking(true), 3000);
 
     try {
@@ -59,76 +59,93 @@ export default function CreateEventPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Create an event</h1>
-        <p className="text-muted">
-          Set a title, a start time and how many seats there are. Attendees confirm with a code sent to their email,
-          and when the event is full the next people join a waitlist that fills itself as seats free up.
+    <div className="space-y-10">
+      <section className="space-y-4 pt-2 text-center">
+        <h1 className="text-[40px] font-bold leading-[1.08] tracking-[var(--tracking-title)] sm:text-[48px]">
+          Seats that never
+          <br />
+          go to two people
+        </h1>
+        <p className="mx-auto max-w-xl text-[17px] text-muted">
+          Give an event a name, a time and a number of seats. Attendees confirm with a code sent to their email, and
+          when it is full the waitlist fills itself as seats come free.
         </p>
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Card>
+          <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Create an event</h2>
+          <form onSubmit={onSubmit} className="mt-5 space-y-6">
+            <Field label="Title" error={fieldErrors.title}>
+              <input
+                className={inputClass}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Product demo night"
+                maxLength={200}
+                required
+              />
+            </Field>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Field label="Starts at" hint="Your local time." error={fieldErrors.startsAt}>
+                <input
+                  className={inputClass}
+                  type="datetime-local"
+                  value={startsAt}
+                  onChange={(e) => setStartsAt(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Seats" hint="Cannot be changed later." error={fieldErrors.capacity}>
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={1}
+                  max={100000}
+                  value={capacity}
+                  onChange={(e) => setCapacity(e.target.value)}
+                  required
+                />
+              </Field>
+            </div>
+
+            {error && <Notice kind="error">{error}</Notice>}
+            {waking && <WakingNotice />}
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+              <Button type="submit" pending={pending}>
+                Create event
+              </Button>
+              <span className="text-[13px] text-faint">Anyone with the link can view and sign up.</span>
+            </div>
+          </form>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <p className="text-[13px] font-medium text-accent">Sample event</p>
+            <h2 className="mt-1 text-[17px] font-semibold">Three seats, all taken</h2>
+            <p className="mt-2 text-[15px] text-muted">
+              Two people are already waiting. Cancel a place and watch the first of them take the seat.
+            </p>
+            <Link
+              href={`/events/${DEMO_EVENT_ID}`}
+              className="press mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-field)] bg-fill px-5 text-[15px] font-medium text-accent"
+            >
+              Open the sample event
+            </Link>
+          </Card>
+
+          <Card>
+            <h2 className="text-[17px] font-semibold">Why a code</h2>
+            <p className="mt-2 text-[15px] text-muted">
+              A seat is only worth something if the address behind it is real. Codes also mean nobody can cancel a
+              place they do not own.
+            </p>
+          </Card>
+        </div>
       </div>
-
-      <Card>
-        <form onSubmit={onSubmit} className="space-y-5">
-          <Field label="Title" error={fieldErrors.title}>
-            <input
-              className={inputClass}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Product demo night"
-              maxLength={200}
-              required
-            />
-          </Field>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Starts at" hint="Your local time." error={fieldErrors.startsAt}>
-              <input
-                className={inputClass}
-                type="datetime-local"
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Seats" hint="Cannot be changed later." error={fieldErrors.capacity}>
-              <input
-                className={inputClass}
-                type="number"
-                min={1}
-                max={100000}
-                value={capacity}
-                onChange={(e) => setCapacity(e.target.value)}
-                required
-              />
-            </Field>
-          </div>
-
-          {error && <Notice kind="error">{error}</Notice>}
-          {waking && <WakingNotice />}
-
-          <div className="flex items-center gap-3">
-            <Button type="submit" pending={pending}>
-              Create event
-            </Button>
-            <span className="text-xs text-muted">Anyone with the link can view and sign up.</span>
-          </div>
-        </form>
-      </Card>
-
-      <Card className="bg-accent-soft">
-        <h2 className="font-medium">Or try the sample event</h2>
-        <p className="mt-1.5 text-sm text-muted">
-          Three seats, all taken, two people waiting. Cancel one and watch the first person on the waitlist take the
-          seat.
-        </p>
-        <Link
-          href={`/events/${DEMO_EVENT_ID}`}
-          className="mt-4 inline-flex text-sm font-medium text-accent underline underline-offset-4"
-        >
-          Open the sample event
-        </Link>
-      </Card>
     </div>
   );
 }

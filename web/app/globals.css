@@ -1,22 +1,165 @@
 @import "tailwindcss";
 
-/* One accent and a warm neutral scale: enough to look deliberate without a
-   component library. */
-@theme {
-  --color-ink: oklch(21% 0.02 260);
-  --color-muted: oklch(50% 0.015 260);
-  --color-line: oklch(91% 0.005 260);
-  --color-surface: oklch(99% 0.003 260);
-  --color-accent: oklch(52% 0.17 258);
-  --color-accent-soft: oklch(96% 0.02 258);
+/* Design tokens.
+   One accent, a neutral scale, and translucent materials for bars that sit
+   over content. Everything is a variable so light and dark are the same
+   markup. */
+:root {
+  /* Text */
+  --lh: 1.45;
+  --tracking-title: -0.022em;
+
+  /* Surfaces */
+  --bg: #ffffff;
+  --bg-grouped: #f2f2f7;
+  --bg-elevated: #ffffff;
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-strong: rgba(120, 120, 128, 0.2);
+  --separator: rgba(60, 60, 67, 0.16);
+
+  /* Labels */
+  --label: #1c1c1e;
+  --label-2: rgba(60, 60, 67, 0.68);
+  --label-3: rgba(60, 60, 67, 0.42);
+
+  /* One accent, plus semantic tones for state */
+  --tint: #0a6cff;
+  --tint-soft: rgba(10, 108, 255, 0.1);
+  --success: #1d9d4f;
+  --success-soft: rgba(47, 180, 87, 0.13);
+  --warning: #b26a00;
+  --warning-soft: rgba(245, 165, 36, 0.16);
+  --danger: #d22c31;
+  --danger-soft: rgba(229, 72, 77, 0.1);
+
+  /* Material for bars that float over content */
+  --material: rgba(255, 255, 255, 0.72);
+  --blur: saturate(180%) blur(20px);
+  --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05);
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 180ms;
+  --dur: 280ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --bg-grouped: #000000;
+    --bg-elevated: #1c1c1e;
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-strong: rgba(120, 120, 128, 0.36);
+    --separator: rgba(84, 84, 88, 0.6);
+    --label: #f5f5f7;
+    --label-2: rgba(235, 235, 245, 0.68);
+    --label-3: rgba(235, 235, 245, 0.4);
+    --tint: #3d8bff;
+    --tint-soft: rgba(61, 139, 255, 0.16);
+    --success: #35c75f;
+    --success-soft: rgba(53, 199, 95, 0.16);
+    --warning: #f5a524;
+    --warning-soft: rgba(245, 165, 36, 0.18);
+    --danger: #ff5c60;
+    --danger-soft: rgba(255, 92, 96, 0.16);
+    --material: rgba(28, 28, 30, 0.72);
+    --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+  }
+}
+
+/* The tokens above, exposed as Tailwind utilities. */
+@theme inline {
+  --font-sans: -apple-system, system-ui, "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+
+  --color-ink: var(--label);
+  --color-muted: var(--label-2);
+  --color-faint: var(--label-3);
+  --color-line: var(--separator);
+  --color-surface: var(--bg-grouped);
+  --color-elevated: var(--bg-elevated);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-accent: var(--tint);
+  --color-accent-soft: var(--tint-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-field: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 22px;
 }
 
 html {
-  color-scheme: light;
+  color-scheme: light dark;
 }
 
 body {
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--bg-grouped);
+  color: var(--label);
+  line-height: var(--lh);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* A bar that sits over content: translucent, blurred, with a solid fallback
+   where the browser cannot blur. */
+.material {
+  background: var(--material);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .material {
+    background: var(--bg-elevated);
+  }
+}
+
+/* Buttons and rows press inward rather than changing colour abruptly. */
+.press {
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-spring),
+    opacity var(--dur-fast) var(--ease-spring);
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* Hairlines between rows of a grouped list, inset to the text margin. */
+.rows > * + * {
+  border-top: 1px solid var(--separator);
+}
+
+/* A sheet rises from the bottom rather than appearing from nowhere. */
+@keyframes sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-enter {
+  animation: sheet-rise var(--dur) var(--ease-spring);
 }
