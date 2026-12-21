@@ -525,10 +525,13 @@ statuses, one row lock per event — and then used Claude Code to write most of
 the code and tests from it. The decisions are mine; most of the keystrokes are
 not. I reviewed each phase before committing it and ran the whole stack myself.
 
-These are the three places where I threw its output away. All three were caught
-by running the thing, not by reading it.
+These are the three places where I threw its code away, all three caught by
+running the thing rather than reading it, and then five places where I kept the
+code and overruled the product decision behind it.
 
-### 1. A failed verification rolled its own bookkeeping back
+### Where I threw the code away
+
+#### 1. A failed verification rolled its own bookkeeping back
 - What it produced: wrong-code handling that counted the attempt, and released
   the seat after five wrong codes, inside the request transaction, and then
   returned an error.
@@ -539,7 +542,7 @@ by running the thing, not by reading it.
   and made the transaction wrapper commit, send the mail, and only then return
   them (`487c8b2`).
 
-### 2. Waitlist order fell back to a random UUID
+#### 2. Waitlist order fell back to a random UUID
 - What it produced: waitlist position and promotion ordered by
   `submitted_at, id`.
 - Why that was wrong: `id` is a random UUID. Two people who sign up inside the
@@ -549,7 +552,7 @@ by running the thing, not by reading it.
 - What I did instead: added a `seq bigserial` to `signups`, ordered by
   `submitted_at, seq`, and changed the index to match (`dfa053d`).
 
-### 3. The web container proxied `/api` to itself
+#### 3. The web container proxied `/api` to itself
 - What it produced: `API_ORIGIN` handed to the web container as a runtime
   environment variable.
 - Why that was wrong: Next bakes rewrite destinations into the build, so the
@@ -559,6 +562,47 @@ by running the thing, not by reading it.
 - What I did instead: made `API_ORIGIN` a build argument in `web/Dockerfile` and
   in compose, and checked the baked destination in `.next/routes-manifest.json`
   rather than assuming (`a0a9f99`).
+
+### Where I overruled the product decision
+
+These are not bugs. The code worked; the thing it built was not the product I
+wanted, and I only saw that by using it as an attendee would.
+
+**1. There was no organiser.** It put the create-event form on the public home
+page and gave every attendee step one screen, `/events/[id]`, that changed
+shape. Nobody could see who had signed up, and the one screen hid where you
+were in the process. I had it split the two roles: `/admin` behind a token for
+creating events and seeing attendees, and one route per attendee step, so a
+reload in the middle of entering a code stays where it was and the back button
+means what it looks like it means.
+
+**2. The public page showed other people.** The first event page listed the
+attendees and the waitlist by name, because the brief asks for both lists. On a
+page anyone with the link can open, that is a leak, not a feature. I moved both
+lists to the organiser's page and left counts on the public one, and I had it
+enforced in the API rather than by hiding things in the UI — the public
+response carries no name and no address at all, and there is a test that fails
+if one ever appears.
+
+**3. Everyone was treated as a waitlist.** Both paths ended on the same screen
+with a queue position, even when seats were free. Most people signing up for an
+event with seats left should be told they are in, not given a number. The
+open-seat path now reads reserve → code → "You're In" with a ticket; the queue
+wording only appears when the event is actually full.
+
+**4. Nobody could try it.** With Mailpit the demo needed a fourth container and
+a second browser tab to read every code, and the first thing a reviewer sees is
+a screen asking for a code they have to go and find. I dropped the mail
+container and added `DEMO_SHOW_CODES`: the code appears in a small pill under
+the boxes with a Fill button. It is off by default in the code and on only in
+compose, because it also makes the cancel-request endpoint stop answering
+identically — that trade is fine on a laptop and not anywhere else.
+
+**5. Two things I added that the brief does not ask for.** A per-event minimum
+age, because a real event booking has one and it exercises the validation path
+properly: the limit is public, the answer is private, and only the organiser
+sees it. And my own name on the commits — the first ones were authored by the
+tool, and a take-home has to show who actually made the calls.
 
 ### What I did not take on trust
 - I ran `docker compose up` from an empty volume and went through the whole
@@ -572,6 +616,10 @@ by running the thing, not by reading it.
 - I read the `EXPLAIN (ANALYZE, BUFFERS)` output myself instead of trusting that
   the index was used: index scan, 4 shared buffer hits, 0.027 ms over 10,000
   signups.
+- Walking the rebuilt signup screen myself turned up one more: the form reused
+  a single `Idempotency-Key` for the whole page, so correcting an age the API
+  had just rejected and submitting again sent the same key with a different
+  body and was refused. The key is now derived from the body (`76e3f09`).
 - I checked the full commit history for secrets before pushing.
 
 ## Part 1 answers
