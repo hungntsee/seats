@@ -10,25 +10,19 @@ went to staging on the 16th and to main on the 18th.
 At work I'm building the AI Trading feature for TopOneLogic, a US stock app. My
 boss asked for a screen where users can copy one of our AI trading agents, and
 the whole request was three points: users set the rules like a pro trader, the
-AI runs by itself, and users see every trade and why it was made. Three points
-is a direction, not a specification. The decisions were all in the gaps: what
-"like a pro trader" becomes as controls on a screen, how much a user may
-change, what has to be shown for every trade.
+AI runs by itself, and users see every trade and why it was made. That's a
+direction, not a specification — the decisions were all in the gaps.
 
-I didn't start coding. I used AI to research how the problem is already solved
-— what counts as standard practice for copy trading and automated strategies,
-and how comparable products handle the same screen: which settings they expose,
-which they keep out of the way, how they explain why a trade was made, what
-they have to disclose. That gave me defaults and vocabulary to argue from
-instead of inventing my own, and turned open questions into concrete options.
-
-Then I built those options into mockups from our existing screens and went
-through five versions the same afternoon, each simpler than the last, because
-traders give up at a wall of settings. The mockups were the question itself:
-showing my boss a screen is a far more precise way to ask "is this what you
-meant?" than asking in words. We built only once the fifth version was
-approved, and what we couldn't cover yet I wrote down as a known gap instead of
-half-building it.
+I didn't start coding. I used AI to research how the problem is already solved:
+standard practice for copy trading, and how comparable products handle the same
+screen — which settings they expose, which they hide, how they explain a trade.
+That turned open questions into concrete options. I built the options into
+mockups from our existing screens and went through five versions the same
+afternoon, each simpler than the last, because traders give up at a wall of
+settings. The mockups were the question itself: showing my boss a screen asks
+"is this what you meant?" far more precisely than words do. We built only once
+the fifth version was approved, and what we couldn't cover yet I wrote down as
+a known gap.
 
 ## 2. AI-generated code that was wrong or risky
 
