@@ -118,19 +118,26 @@ function EventRow({ event }: { event: AdminEventSummary }) {
   return (
     <Link
       href={`/admin/events/${event.id}`}
-      className={`press flex min-h-[60px] items-center gap-4 px-4 ${event.hasStarted ? "opacity-50" : ""}`}
+      className={`press flex min-h-[60px] items-center gap-3 px-4 sm:gap-4 ${event.hasStarted ? "opacity-50" : ""}`}
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[17px]">{event.title}</span>
-        <span className="block text-[13px] text-muted">
+        <span className="block truncate text-[13px] text-muted">
           {shortDate(event.startsAt)} · {time(event.startsAt)}
           {event.minAge ? ` · ${event.minAge}+` : ""}
         </span>
+        {/* On a phone there is no room for their own columns, so the count and
+            the status go on a line of their own under the date. */}
+        <span className="block truncate text-[13px] text-muted sm:hidden">
+          {event.confirmed} / {event.capacity} · {statusLine(event)}
+        </span>
       </span>
-      <span className="text-[15px] tabular-nums text-muted">
+      <span className="hidden shrink-0 text-[15px] tabular-nums text-muted sm:inline">
         {event.confirmed} / {event.capacity}
       </span>
-      <span className="w-28 text-right text-[13px] text-muted">{statusLine(event)}</span>
+      <span className="hidden w-28 shrink-0 text-right text-[13px] text-muted sm:inline">
+        {statusLine(event)}
+      </span>
       <Chevron />
     </Link>
   );
