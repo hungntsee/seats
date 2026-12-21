@@ -104,6 +104,38 @@ The brief leaves some things open. These are the calls I made.
   the past, and signing up and cancelling close when the event starts.
 - **Times are stored in UTC** and shown in the browser's timezone.
 
+## The four required features, and the one I added
+
+The brief asks for four things, and all four are here: create an event with a
+name, date and capacity; an event page with the seats left, the confirmed list
+and the waitlist; signup with name and email, which either takes a seat or
+joins the waitlist and tells you your position; and cancel, which hands the
+freed seat to the first person on the waitlist automatically.
+
+**The extra feature is email verification: a 6-digit code, and a 10-minute hold
+while you enter it.** The brief invites one extra feature with a reason, and
+says correctness and security are both mine to own. Signup takes an email
+address and nothing proves it belongs to whoever typed it, which breaks the app
+in two ways:
+
+- **Cancel is the destructive operation.** Without verification, knowing an
+  address is enough to take someone's seat away. Requiring a code sent to that
+  address is the difference between a cancel button and a griefing tool.
+- **An unverified waitlist is mostly dead addresses.** Promotion is automatic
+  and silent; if the promoted address is a typo or someone else's, the seat is
+  spent on a person who never hears about it and never shows up.
+
+The 10-minute hold is what makes verification safe to require. Without it,
+whoever verifies fastest wins rather than whoever clicked first, so a slow mail
+server would cost you the seat. With it, clicking reserves the seat, and the
+hold is released automatically if the code never arrives or is never entered.
+
+The cost is honest: two of the six statuses (`held`, `queued`) exist only
+because of it, along with the `otp_codes` table, the five-wrong-tries rule, the
+rate limits, and the release-and-promote step that runs before every read and
+write. That machinery is the bulk of the seat logic, and it is the reason the
+app needs a mail container to be tried locally.
+
 ## Key decisions and trade-offs
 
 **Go rather than .NET for the API.** The job description prefers Go, and the
