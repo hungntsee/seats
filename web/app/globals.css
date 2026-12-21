@@ -1,165 +1,168 @@
 @import "tailwindcss";
 
-/* Design tokens.
-   One accent, a neutral scale, and translucent materials for bars that sit
-   over content. Everything is a variable so light and dark are the same
-   markup. */
+/* The look is Apple's, built from first principles rather than from their
+   assets: system fonts, one accent, a grouped grey background, white cards
+   with hairline separators, and 44px as the smallest thing a thumb has to
+   hit. Every value below is a token, so the two sides of the app cannot
+   drift apart. */
+
 :root {
+  /* Backgrounds */
+  --bg: #f2f2f7;            /* the grouped grey everything sits on */
+  --surface: #ffffff;       /* cards and grouped lists */
+  --fill: rgba(120, 120, 128, 0.12); /* inputs, secondary buttons, chips */
+  --separator: rgba(60, 60, 67, 0.14);
+
   /* Text */
-  --lh: 1.45;
-  --tracking-title: -0.022em;
-
-  /* Surfaces */
-  --bg: #ffffff;
-  --bg-grouped: #f2f2f7;
-  --bg-elevated: #ffffff;
-  --fill: rgba(120, 120, 128, 0.12);
-  --fill-strong: rgba(120, 120, 128, 0.2);
-  --separator: rgba(60, 60, 67, 0.16);
-
-  /* Labels */
   --label: #1c1c1e;
-  --label-2: rgba(60, 60, 67, 0.68);
-  --label-3: rgba(60, 60, 67, 0.42);
+  --label-2: rgba(60, 60, 67, 0.72); /* sublines, captions */
+  --label-3: rgba(60, 60, 67, 0.45); /* chevrons, past events */
 
-  /* One accent, plus semantic tones for state */
+  /* One accent, used for every action and nothing else */
   --tint: #0a6cff;
-  --tint-soft: rgba(10, 108, 255, 0.1);
-  --success: #1d9d4f;
-  --success-soft: rgba(47, 180, 87, 0.13);
-  --warning: #b26a00;
-  --warning-soft: rgba(245, 165, 36, 0.16);
-  --danger: #d22c31;
+  --tint-hover: #0052cc;
+  --tint-soft: rgba(10, 108, 255, 0.08);
+  --on-tint: #ffffff;
+
+  --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.1);
 
-  /* Material for bars that float over content */
+  /* Translucent nav bars */
   --material: rgba(255, 255, 255, 0.72);
+  --material-grouped: rgba(242, 242, 247, 0.8);
   --blur: saturate(180%) blur(20px);
-  --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05);
 
-  /* Motion */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-fast: 180ms;
-  --dur: 280ms;
+  --dur: 240ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
-    --bg-grouped: #000000;
-    --bg-elevated: #1c1c1e;
+    --surface: #1c1c1e;
     --fill: rgba(120, 120, 128, 0.24);
-    --fill-strong: rgba(120, 120, 128, 0.36);
     --separator: rgba(84, 84, 88, 0.6);
-    --label: #f5f5f7;
-    --label-2: rgba(235, 235, 245, 0.68);
-    --label-3: rgba(235, 235, 245, 0.4);
-    --tint: #3d8bff;
-    --tint-soft: rgba(61, 139, 255, 0.16);
-    --success: #35c75f;
-    --success-soft: rgba(53, 199, 95, 0.16);
-    --warning: #f5a524;
-    --warning-soft: rgba(245, 165, 36, 0.18);
-    --danger: #ff5c60;
-    --danger-soft: rgba(255, 92, 96, 0.16);
+
+    --label: #f2f2f7;
+    --label-2: rgba(235, 235, 245, 0.6);
+    --label-3: rgba(235, 235, 245, 0.3);
+
+    --tint: #0a84ff;
+    --tint-hover: #409cff;
+    --tint-soft: rgba(10, 132, 255, 0.16);
+
+    --danger: #ff453a;
+    --danger-soft: rgba(255, 69, 58, 0.18);
+
     --material: rgba(28, 28, 30, 0.72);
-    --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.5);
+    --material-grouped: rgba(0, 0, 0, 0.8);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-fast: 0ms;
     --dur: 0ms;
   }
 }
 
-/* The tokens above, exposed as Tailwind utilities. */
 @theme inline {
-  --font-sans: -apple-system, system-ui, "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-line: var(--separator);
   --color-ink: var(--label);
   --color-muted: var(--label-2);
   --color-faint: var(--label-3);
-  --color-line: var(--separator);
-  --color-surface: var(--bg-grouped);
-  --color-elevated: var(--bg-elevated);
-  --color-fill: var(--fill);
-  --color-fill-strong: var(--fill-strong);
   --color-accent: var(--tint);
   --color-accent-soft: var(--tint-soft);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
+  --color-on-accent: var(--on-tint);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
 
+  /* Three radii, each with one job: fields and grouped lists, buttons,
+     and the big cards (a ticket, an event banner). */
   --radius-field: 12px;
-  --radius-card: 16px;
-  --radius-sheet: 22px;
+  --radius-button: 14px;
+  --radius-card: 22px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
-  color-scheme: light dark;
+  background: var(--bg);
+  color: var(--label);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--bg-grouped);
+  background: var(--bg);
   color: var(--label);
-  line-height: var(--lh);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-/* A bar that sits over content: translucent, blurred, with a solid fallback
-   where the browser cannot blur. */
+/* A translucent bar that the content scrolls under. */
 .material {
   background: var(--material);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
 }
 
-@supports not (backdrop-filter: blur(1px)) {
-  .material {
-    background: var(--bg-elevated);
+.material-grouped {
+  background: var(--material-grouped);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .material,
+  .material-grouped {
+    background: var(--surface);
   }
 }
 
-/* Buttons and rows press inward rather than changing colour abruptly. */
-.press {
-  transition:
-    transform var(--dur-fast) var(--ease-spring),
-    background-color var(--dur-fast) var(--ease-spring),
-    opacity var(--dur-fast) var(--ease-spring);
+/* A grouped list: white block, hairlines between the rows and not around
+   them, inset from the left the way iOS insets them. */
+.rows > * + * {
+  border-top: 0.5px solid var(--separator);
 }
 
-.press:active:not(:disabled) {
+/* Buttons and rows dip when pressed instead of flashing a hover colour. */
+.press {
+  transition: transform var(--dur) var(--ease-spring), opacity var(--dur) var(--ease-spring);
+}
+.press:active {
   transform: scale(0.97);
 }
 
 :focus-visible {
   outline: 2px solid var(--tint);
   outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* Hairlines between rows of a grouped list, inset to the text margin. */
-.rows > * + * {
-  border-top: 1px solid var(--separator);
+/* Hide the number input's spinners: the capacity field has its own stepper. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
 }
 
-/* A sheet rises from the bottom rather than appearing from nowhere. */
-@keyframes sheet-rise {
+@keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
-.sheet-enter {
-  animation: sheet-rise var(--dur) var(--ease-spring);
+.rise {
+  animation: rise var(--dur) var(--ease-spring);
 }

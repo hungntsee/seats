@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,24 +6,24 @@ export const metadata: Metadata = {
   description: "Event signups with limited seats, a verified email and an automatic waitlist.",
 };
 
+export const viewport: Viewport = {
+  // The attendee side is designed at 390px; this keeps a phone from zooming
+  // out of it, and the theme colour matches the grouped background so the
+  // browser chrome blends into the page.
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // No chrome here: the organiser's side and the attendee's side have
+  // different nav bars, and each screen renders its own.
   return (
     <html lang="en">
-      <body className="min-h-dvh antialiased">
-        {/* A bar that floats over the content rather than boxing it in. */}
-        <header className="material sticky top-0 z-10 border-b border-line">
-          <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
-            <Link href="/" className="press text-[17px] font-semibold tracking-[-0.01em]">
-              Seats
-            </Link>
-            <span className="text-[13px] text-muted">Limited seats, with a waitlist</span>
-          </div>
-        </header>
-        <main className="mx-auto max-w-3xl px-5 py-10">{children}</main>
-        <footer className="mx-auto max-w-3xl px-5 pb-14 text-[13px] text-faint">
-          Verification codes are sent by email. We never send links to click.
-        </footer>
-      </body>
+      <body className="min-h-dvh bg-bg antialiased">{children}</body>
     </html>
   );
 }

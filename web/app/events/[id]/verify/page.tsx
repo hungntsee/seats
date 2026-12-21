@@ -1,0 +1,161 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, use, useCallback, useEffect, useState } from "react";
+
+import { Body, Footer, Loading, NavBar, Screen, Steps, Title } from "@/app/components/screen";
+import { CodeInput, DemoCode } from "@/app/components/code";
+import { Button, Notice } from "@/app/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { countdown } from "@/lib/format";
+import { clearSpot, readSpot, saveSpot, type Spot } from "@/lib/spot";
+
+/** Step two: the code from the email. */
+export default function VerifyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <Suspense fallback={<Loading back={`/events/${id}/signup`} />}>
+      <Verify eventId={id} />
+    </Suspense>
+  );
+}
+
+function Verify({ eventId }: { eventId: string }) {
+  const router = useRouter();
+  const search = useSearchParams();
+
+  const [spot, setSpot] = useState<Spot | null | undefined>(undefined);
+  const [code, setCode] = useState("");
+  const [demo, setDemo] = useState<string | undefined>(search.get("demo") ?? undefined);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // The place this browser is halfway through. Without it there is nothing to
+  // verify, and the honest thing is to send them back to the start.
+  useEffect(() => {
+    const found = readSpot(eventId);
+    setSpot(found);
+    if (!found) router.replace(`/events/${eventId}/signup`);
+  }, [eventId, router]);
+
+  // Drives the countdown. One second is the resolution the number is shown at.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const submit = useCallback(
+    async (entered: string) => {
+      if (!spot) return;
+      setBusy(true);
+      setProblem(null);
+      try {
+        const result = await api.verify(spot.signupId, entered);
+        saveSpot(eventId, { ...spot, expiresAt: undefined });
+        router.push(`/events/${eventId}/ticket`);
+        void result;
+      } catch (e) {
+        setBusy(false);
+        setCode("");
+        if (e instanceof ApiError) {
+          if (e.code === "hold_expired" || e.code === "not_pending") {
+            // The ten minutes ran out while they were reading the mail. The
+            // place is gone, so clear it rather than leave a dead id behind.
+            clearSpot(eventId);
+            setProblem(`${e.message} Start again from the event page.`);
+            return;
+          }
+          if (e.code === "already_verified") {
+            router.push(`/events/${eventId}/ticket`);
+            return;
+          }
+          setProblem(e.message);
+          return;
+        }
+        setProblem("The connection failed. Your code has not been used, so you can try again.");
+      }
+    },
+    [eventId, router, spot],
+  );
+
+  async function resend() {
+    if (!spot) return;
+    setProblem(null);
+    setResent(null);
+    try {
+      const result = await api.resend(spot.signupId);
+      setResent(result.message);
+      setDemo(result.demoCode);
+      setCode("");
+    } catch (e) {
+      setProblem(e instanceof ApiError ? e.message : "Asking for a new code failed. Try again.");
+    }
+  }
+
+  if (spot === undefined || spot === null) return <Loading back={`/events/${eventId}/signup`} />;
+
+  const left = countdown(spot.expiresAt, now);
+
+  return (
+    <Screen>
+      <NavBar back={`/events/${eventId}/signup`} label="Back" />
+      <Body>
+        <div className="flex flex-col gap-3.5">
+          <Steps done={2} />
+          <Title sub={spot.email ? `Sent to ${spot.email}` : "Sent to your email"}>Enter Code</Title>
+        </div>
+
+        <div className="flex flex-col gap-4 pt-2">
+          <CodeInput value={code} onChange={setCode} onComplete={(c) => void submit(c)} disabled={busy} />
+          <DemoCode
+            code={demo}
+            onFill={(filled) => {
+              setCode(filled);
+            }}
+          />
+          <p className="text-center text-[13px] text-muted">
+            {left ? (
+              <>
+                Your {spot.expiresAt ? "place" : "seat"} is kept for{" "}
+                <span className="font-semibold tabular-nums text-ink">{left}</span>
+              </>
+            ) : (
+              "Enter the code to confirm your place."
+            )}
+          </p>
+        </div>
+
+        {problem ? <Notice tone="error">{problem}</Notice> : null}
+        {resent ? <Notice>{resent}</Notice> : null}
+      </Body>
+
+      <Footer
+        primary={
+          <Button onClick={() => void submit(code)} disabled={code.length !== 6} busy={busy}>
+            Confirm
+          </Button>
+        }
+        secondary={
+          <>
+            <Button variant="plain" onClick={() => void resend()}>
+              Resend Code
+            </Button>
+            <Button
+              variant="plain"
+              onClick={() => {
+                // A different address means a different place: drop this one so
+                // the next signup is not refused as a duplicate of it.
+                clearSpot(eventId);
+                router.push(`/events/${eventId}/signup`);
+              }}
+            >
+              Change Email
+            </Button>
+          </>
+        }
+      />
+    </Screen>
+  );
+}
