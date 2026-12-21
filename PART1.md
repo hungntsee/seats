@@ -2,10 +2,9 @@
 
 <!--
 These are your answers from the plan, as written there. Before submitting,
-check the three things you flagged: whether your boss reviewed the mockups or
-you approved them yourself; whether the agent loop was really AI-written and
-whose idea the cost cap was; and whether "real" fits something that went to
-staging on the 16th and to main on the 18th.
+check the two things you flagged: whether the agent loop was really
+AI-written and whose idea the cost cap was; and whether "real" fits something
+that went to staging on the 16th and to main on the 18th.
 -->
 
 ## 1. A time the requirements were unclear
@@ -13,12 +12,28 @@ staging on the 16th and to main on the 18th.
 At work I'm building the AI Trading feature for TopOneLogic, a US stock app. My
 boss asked for a screen where users can copy one of our AI trading agents, and
 the whole request was three points: users set the rules like a pro trader, the
-AI runs by itself, and users see every trade and why it was made. I didn't
-start coding. I made quick mockups from our existing screens and went through
-five versions that same afternoon, and each one got simpler, because traders
-give up when they see a wall of settings. We only built it once the fifth
-version was approved, and the part we couldn't cover yet I wrote down as a
-known gap instead of half-building it.
+AI runs by itself, and users see every trade and why it was made. Three points
+is a direction, not a specification. The decisions were all in the gaps: what
+"like a pro trader" becomes as controls on a screen, how much a user is allowed
+to change, what has to be shown for every trade.
+
+I didn't start coding. I started by using AI to research how the problem is
+already solved — what counts as standard practice for copy trading and
+automated strategies, and how comparable products handle the same screen: which
+settings they expose, which they keep out of the way, how they explain why a
+trade was made, and what they are obliged to disclose. That gave me defaults
+and vocabulary to argue from instead of inventing my own, and it turned several
+of my open questions into concrete options worth putting in front of my boss.
+
+Then I built those options into mockups from our existing screens and went
+through five versions the same afternoon. Each one got simpler, because traders
+give up when they see a wall of settings. The mockups were the question itself:
+showing my boss a screen is a much more precise way to ask "is this what you
+meant?" than asking in words, and it exposed the places where what he had in
+mind and what I had understood were different, while that was still cheap.
+
+We only built it once the fifth version was approved, and the part we couldn't
+cover yet I wrote down as a known gap instead of half-building it.
 
 ## 2. AI-generated code that was wrong or risky
 
