@@ -30,6 +30,9 @@ You need Docker, and nothing else.
 docker compose up
 ```
 
+That brings up three containers — PostgreSQL, the API and the web app. No
+account, no API key, no `.env` to write first.
+
 - **Attendees: <http://localhost:3000>.** Two seeded events — one with seats
   left, one already full with two people waiting, so the waitlist and the
   promotion are there to try immediately.
@@ -45,7 +48,8 @@ trying the app locally; the flag is off by default, and
 [docs/security.md](docs/security.md) says what it gives up. The values in
 `docker-compose.yml` are local-only and deliberately in the file, so a reviewer
 needs nothing before `docker compose up`; `.env.example` documents every setting
-the API reads. To start over from an empty database: `make fresh`.
+the API reads. To start over from an empty database:
+`docker compose down -v && docker compose up`, or `make fresh`.
 
 ### Try the interesting part in a minute
 
@@ -146,20 +150,24 @@ organiser's page rather than the public one, for the reason at the top of this
 file.
 
 **The first extra feature is email verification: a 6-digit code, and a 10-minute
-hold while you enter it.** Nothing proves the address belongs to whoever typed
-it, which breaks the app twice over. Cancel is the destructive operation, so
+hold while you enter it.** The brief invites one extra feature with a reason,
+and says correctness and security are both mine to own. Nothing proves the
+address belongs to whoever typed it, which breaks the app twice over. Cancel is the destructive operation, so
 without verification, knowing an address is enough to take somebody's seat away;
 and promotion is automatic and silent, so an unverified waitlist spends seats on
 typos and on people who never hear about it. The hold is what makes verification
 safe to require: clicking reserves the seat, so a slow mail server cannot cost
 you it. The cost is honest — two of the six statuses, the `otp_codes` table, the
 five-try rule, the rate limits and the release-and-promote step all exist because
-of it.
+of it, and it is why the app needs somewhere to read the codes locally — which
+is what `DEMO_SHOW_CODES` is for.
 
 **The second is a per-event minimum age**, 16, 18 or 21, optional. A real event
 booking has one, and it is the smallest feature that exercises conditional
 validation end to end: the limit is public so the signup screen knows whether to
-ask, the answer is private, and only the organiser sees it.
+ask, the answer is private, and only the organiser sees it. It is
+self-declared — the point is to ask the question and record the answer, not to
+prove it.
 
 ## Key decisions and trade-offs
 
@@ -176,8 +184,9 @@ ask, the answer is private, and only the organiser sees it.
   nothing.
 - **A screen per step.** Sign up, enter the code and your ticket are three
   routes, not three states of one page, so a reload during code entry stays
-  where it was and the back button means what it looks like it means. The
-  browser keeps only the signup id; everything shown comes from the API.
+  where it was and the back button means what it looks like it means. The web
+  app keeps only the signup id in `localStorage`; everything shown comes from
+  the API.
 - **Hold the seat when somebody clicks**, rather than first-to-verify-wins. It
   is fairer to whoever got there first, and the seat count a visitor sees is the
   truth. The cost is expiry handling and the risk of throwaway addresses holding
@@ -213,10 +222,10 @@ unique index, so a fake would let those tests pass while the app oversold seats.
 
 | Test | Why it is worth the time |
 | --- | --- |
-| 20 people race for 5 seats | Overselling is the failure nobody forgives, and single-threaded tests never find it. |
+| 20 people race for 5 seats | Overselling is the failure nobody forgives, and single-threaded tests never find it. Exactly 5 held and 15 queued, then 5 confirmed and 15 waitlisted. |
 | An expired hold releases its seat and promotes | The most delicate rule: no background job, and exactly one promotion email. |
 | Cancelling promotes the first person waiting | The rule the brief states outright. Cancelling a waitlist place promotes nobody. |
-| Somebody unverified is never promoted | What makes the email check worth anything. |
+| Somebody unverified is never promoted | What makes the email check worth anything: an earlier but unverified queue entry loses the seat to a later verified one. |
 | Five wrong codes release the place | Brute force has to cost something, and the seat has to come back in that same failed request. |
 | Cancelling needs the code | No login, so this is the whole authorisation story. |
 | The event page never contains a name or an address | A leak on a public page would be the worst bug in the app. Also asserts the organiser's page does show them. |
@@ -256,10 +265,11 @@ push.
   your next click. An event stream would replace the poll and cover the rest.
 - **Smaller ones**: the rate limiter is per instance and in memory; finished
   `idempotency_keys` rows are never deleted; migrations and the app share one
-  database role; attendee lists are returned whole, which is wrong at a few
-  thousand; the end-to-end test covers one journey, and the rest of the browser
-  paths were checked by hand; and there is no captcha, so somebody with many
-  real inboxes can still hold several seats.
+  database role; attendee lists have no pagination and are returned whole, which
+  is wrong at a few thousand; the end-to-end test covers one journey, and the
+  other browser paths were checked by hand rather than by Playwright; and there
+  is no captcha, so somebody with many real inboxes can still hold several
+  seats.
 - **Not deployed anywhere.** It runs with one command on your machine, which is
   what the brief asks for. Putting it on a host would mean a managed PostgreSQL,
   an `SMTP_HOST`, `DEMO_SHOW_CODES` left off, a real `ADMIN_TOKEN`,
