@@ -95,7 +95,7 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
 
             <PublicLink eventId={event.id} />
 
-            <div className="flex gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat value={event.capacity} label="Capacity" />
               <Stat value={event.seatsTaken} label="Confirmed" />
               <Stat value={event.seatsOnHold} label="Held, code not entered" />
@@ -177,7 +177,7 @@ export default function AdminEventPage({ params }: { params: Promise<{ id: strin
 
 function Stat({ value, label }: { value: React.ReactNode; label: string }) {
   return (
-    <div className="flex-1 rounded-[var(--radius-field)] bg-surface px-[18px] py-4">
+    <div className="min-w-0 flex-1 rounded-[var(--radius-field)] bg-surface px-3 py-3.5 sm:px-[18px] sm:py-4">
       <div className="text-[28px] font-bold tracking-[-0.02em] tabular-nums">{value}</div>
       <div className="text-[13px] text-muted">{label}</div>
     </div>
@@ -213,8 +213,13 @@ function PublicLink({ eventId }: { eventId: string }) {
           </svg>
         </span>
         <span className="min-w-0 flex-1 truncate text-[17px] text-muted">{url || "…"}</span>
-        <button type="button" onClick={() => void copy()} className="press min-h-11 px-4 text-[15px] font-semibold text-accent">
-          {copied ? "Copied" : "Copy Link"}
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="press min-h-11 shrink-0 pl-2 pr-1 text-[15px] font-semibold text-accent sm:px-4"
+        >
+          {copied ? "Copied" : "Copy"}
+          <span className="hidden sm:inline"> Link</span>
         </button>
       </Row>
     </Rows>
@@ -233,9 +238,9 @@ function PersonRow({
   onRemove: () => void;
 }) {
   return (
-    <Row>
+    <Row className="gap-2 sm:gap-3">
       {position ? (
-        <span className="w-5 text-[15px] tabular-nums text-muted">{position}</span>
+        <span className="w-4 shrink-0 text-[15px] tabular-nums text-muted sm:w-5">{position}</span>
       ) : null}
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill text-[13px] font-semibold text-muted">
         {initials(person.name)}
@@ -246,13 +251,14 @@ function PersonRow({
           {person.age ? <span className="text-muted"> · {person.age}</span> : null}
         </span>
         <span className="block truncate text-[13px] text-muted">{person.email}</span>
+        <span className="block text-[13px] text-muted sm:hidden">{stamp(person.submittedAt)}</span>
       </span>
-      <span className="shrink-0 text-[13px] text-muted">{stamp(person.submittedAt)}</span>
+      <span className="hidden shrink-0 text-[13px] text-muted sm:block">{stamp(person.submittedAt)}</span>
       <button
         type="button"
         onClick={onRemove}
         disabled={busy}
-        className="press min-h-11 shrink-0 pl-2 pr-4 text-[15px] text-danger disabled:opacity-45"
+        className="press min-h-11 shrink-0 pl-1 pr-1 text-[15px] text-danger disabled:opacity-45 sm:pl-2 sm:pr-4"
       >
         {busy ? <Spinner /> : "Remove"}
       </button>

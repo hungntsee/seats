@@ -105,7 +105,7 @@ export default function NewEventPage() {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-[220px] border-0 bg-transparent py-3 pr-4 text-right text-[17px] text-accent outline-none"
+                className="w-[150px] border-0 bg-transparent py-3 pr-4 text-right text-[17px] text-accent outline-none sm:w-[220px]"
               />
             </Row>
 
@@ -119,7 +119,7 @@ export default function NewEventPage() {
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-[220px] border-0 bg-transparent py-3 pr-4 text-right text-[17px] text-accent outline-none"
+                className="w-[150px] border-0 bg-transparent py-3 pr-4 text-right text-[17px] text-accent outline-none sm:w-[220px]"
               />
             </Row>
 
@@ -162,7 +162,7 @@ export default function NewEventPage() {
               <span
                 role="radiogroup"
                 aria-label="Age limit"
-                className="mr-4 inline-flex gap-0.5 rounded-[9px] bg-fill p-0.5"
+                className="mr-4 inline-flex shrink-0 gap-0.5 rounded-[9px] bg-fill p-0.5"
               >
                 {([null, 16, 18, 21] as const).map((option) => {
                   const selected = minAge === option;
@@ -173,7 +173,7 @@ export default function NewEventPage() {
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setMinAge(option)}
-                      className={`press h-7 min-w-[52px] rounded-[7px] text-[13px] ${
+                      className={`press h-7 min-w-[44px] rounded-[7px] text-[13px] sm:min-w-[52px] ${
                         selected ? "bg-surface font-semibold shadow-sm" : ""
                       }`}
                     >

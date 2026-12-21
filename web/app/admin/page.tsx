@@ -53,7 +53,7 @@ export default function AdminHome() {
         }
       />
       <AdminMain>
-        <div className="flex items-end justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <AdminTitle>Events</AdminTitle>
           <SmallButton href="/admin/events/new">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -63,7 +63,7 @@ export default function AdminHome() {
           </SmallButton>
         </div>
 
-        <div className="flex gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <Stat value={events ? upcoming.length : "—"} label="Upcoming" />
           <Stat value={events ? seats : "—"} label="Confirmed seats" />
           <Stat value={events ? waiting : "—"} label="Waiting" />
@@ -107,7 +107,7 @@ export default function AdminHome() {
 
 function Stat({ value, label }: { value: React.ReactNode; label: string }) {
   return (
-    <div className="flex-1 rounded-[var(--radius-field)] bg-surface px-[18px] py-4">
+    <div className="min-w-0 flex-1 rounded-[var(--radius-field)] bg-surface px-3 py-3.5 sm:px-[18px] sm:py-4">
       <div className="text-[28px] font-bold tracking-[-0.02em] tabular-nums">{value}</div>
       <div className="text-[13px] text-muted">{label}</div>
     </div>
