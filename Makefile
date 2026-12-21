@@ -5,7 +5,7 @@ DB_URL ?= postgres://seats:seats@localhost:5432/seats?sslmode=disable
 
 .PHONY: up down fresh test test-unit fmt explain
 
-# Run everything (api, web, postgres, mailpit).
+# Run everything (postgres, api, web).
 up:
 	docker compose up --build
 

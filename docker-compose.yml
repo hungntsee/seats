@@ -1,7 +1,9 @@
 # One command to run everything: docker compose up
 #
-# Four containers: PostgreSQL, Mailpit (which catches the emails so you can read
-# the codes at http://localhost:8025), the API and the web app.
+# Three containers: PostgreSQL, the API and the web app. There is no mail
+# container: DEMO_SHOW_CODES is on, so the code appears on the screen you are
+# already looking at and the API writes the mails it would have sent to its log
+# (docker compose logs api).
 #
 # The values here are throwaway, for your own machine, and deliberately in the
 # file so there is no .env to write first. .env.example documents every setting
@@ -23,41 +25,31 @@ services:
       timeout: 3s
       retries: 20
 
-  # Catches every mail the app sends. Open http://localhost:8025 to read the
-  # verification codes. Never expose this anywhere but your own machine.
-  mail:
-    image: axllent/mailpit:latest
-    ports:
-      - "8025:8025"
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-    healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
   api:
     build: ./api
     environment:
       DATABASE_URL: postgres://seats:seats@db:5432/seats?sslmode=disable
       OTP_SECRET: local-development-secret-not-for-production
-      SMTP_HOST: mail
-      SMTP_PORT: 1025
-      SMTP_TLS: none
-      MAIL_FROM: Seats <seats@localhost>
+      # The organiser's token. Sign in with it at http://localhost:3000/admin.
+      ADMIN_TOKEN: local-admin-token-not-for-production
+      # Local demo only: puts the verification code in the API response so the
+      # screen can show it. Never set this where real people sign up.
+      DEMO_SHOW_CODES: "true"
+      # No SMTP_HOST: the API logs the mails instead of dialling a server.
       PORT: 8080
       RUN_MIGRATIONS: "true"
       SEED_DEMO_DATA: "true"
       TRUSTED_PROXY_HOPS: "0"
+      # Loose on purpose. The defaults in the code are 5 and 20, which are
+      # right for the internet and wrong for one person walking both sides of
+      # the app from one address.
+      RATE_LIMIT_REQUESTS: "50"
+      RATE_LIMIT_CODE_REQUESTS: "100"
     ports:
       - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
-      mail:
-        condition: service_started
 
   web:
     build:
