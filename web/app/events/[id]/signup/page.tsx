@@ -78,7 +78,7 @@ export default function SignupPage({ params }: { params: Promise<{ id: string }>
             return;
           }
           setProblem(
-            "That email already has a place for this event. Check your inbox for the code, or use Cancel My Spot on the event page to give the place up.",
+            "That email already has a place for this event. Check your inbox for the code, or give the place up from the link at the bottom of the event page.",
           );
           return;
         }

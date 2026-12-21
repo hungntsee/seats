@@ -56,8 +56,10 @@ or `make fresh`.
    asks your age too. It is full, so you join the queue.
 3. Enter the code from the demo pill. You are on the waitlist and can see your
    place in line.
-4. **Cancel My Spot** on one of the confirmed seats: enter `an@example.com`,
-   then the code from the pill.
+4. Give up one of the confirmed seats: follow "Signed up on another device?"
+   at the bottom of the event page, enter `an@example.com`, then the code from
+   the pill. (The **Cancel My Spot** button in the footer is only there for a
+   browser that holds a place of its own.)
 5. The first person on the waitlist is confirmed instantly and emailed. If that
    is you, your ticket turns into a confirmed seat on its own.
 6. Or do it from the other side: sign in at `/admin`, open the event, and

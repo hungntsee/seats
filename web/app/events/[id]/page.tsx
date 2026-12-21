@@ -15,6 +15,10 @@ import { readSpot, type Spot } from "@/lib/spot";
  * It carries the date, the title, how many seats are taken and how many people
  * are waiting, and one button. No form, and no list of people: who is
  * attending or waiting is the organiser's to see.
+ *
+ * Cancelling is offered to somebody who has a place, not to every visitor: the
+ * footer carries it only when this browser holds one. Anyone who signed up
+ * somewhere else still has the quiet line at the bottom of the page.
  */
 export default function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -79,6 +83,16 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
             minutes, so joining the queue is how you get the next one that lapses.
           </p>
         ) : null}
+
+        {!spot && !started ? (
+          <p className="text-[13px] leading-[1.4] text-muted">
+            Signed up on another device?{" "}
+            <Link href={`/events/${id}/cancel`} className="text-accent">
+              Give up your place
+            </Link>{" "}
+            with the email you used.
+          </p>
+        ) : null}
       </Body>
 
       <Footer
@@ -97,11 +111,11 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
           )
         }
         secondary={
-          started ? null : (
+          spot && !started ? (
             <Link href={`/events/${id}/cancel`} className="press inline-flex min-h-11 items-center text-[17px] text-accent">
               Cancel My Spot
             </Link>
-          )
+          ) : null
         }
       />
     </Screen>
