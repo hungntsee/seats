@@ -64,52 +64,40 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
 
   if (!event) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-xl space-y-6">
         <div className="h-44 animate-pulse rounded-[var(--radius-card)] bg-fill" />
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="h-56 animate-pulse rounded-[var(--radius-card)] bg-fill" />
-          <div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-fill" />
-        </div>
+        <div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-fill" />
         {waking && <WakingNotice />}
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-xl space-y-6">
       <EventHero event={event} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* The booking panel comes first on a phone, beside the content on a
-            desktop: the reason people opened the page is the thing to do. */}
-        <div className="order-1 space-y-6 lg:order-2 lg:sticky lg:top-20">
-          {event.hasStarted ? (
-            <Card>
-              <h2 className="text-[17px] font-semibold">Signups are closed</h2>
-              <p className="mt-2 text-[15px] text-muted">
-                This event has started, so no one can take a seat or give one up now.
-              </p>
-            </Card>
-          ) : (
-            <>
-              <SignupFlow event={event} onChanged={load} />
-              <button
-                type="button"
-                onClick={() => setCancelOpen(true)}
-                className="press mx-auto block text-[15px] text-muted underline underline-offset-4"
-              >
-                I already have a place and want to cancel
-              </button>
-            </>
-          )}
-        </div>
+      {event.hasStarted ? (
+        <Card>
+          <h2 className="text-[17px] font-semibold">Signups are closed</h2>
+          <p className="mt-2 text-[15px] text-muted">
+            This event has started, so no one can take a seat or give one up now.
+          </p>
+        </Card>
+      ) : (
+        <SignupFlow event={event} onChanged={load} />
+      )}
 
-        <div className="order-2 space-y-6 lg:order-1">
-          <AttendeeList title="Confirmed" empty="Nobody has a seat yet." people={event.confirmed} />
-          <AttendeeList title="Waitlist" empty="Nobody is waiting." people={event.waitlist} numbered />
-          <HowItWorks />
-        </div>
-      </div>
+      <Attendees event={event} />
+
+      {!event.hasStarted && (
+        <button
+          type="button"
+          onClick={() => setCancelOpen(true)}
+          className="press mx-auto block pb-2 text-[15px] text-muted underline underline-offset-4"
+        >
+          I already have a place and want to cancel
+        </button>
+      )}
 
       {cancelOpen && (
         <Sheet title="Cancel your place" onClose={() => setCancelOpen(false)}>
@@ -174,64 +162,47 @@ function EventHero({ event }: { event: EventView }) {
   );
 }
 
-function HowItWorks() {
-  const steps = [
-    ["Take a seat", "If one is free it is held for you for 10 minutes while you fetch the code."],
-    ["Confirm by email", "A 6-digit code, never a link. Enter it and the seat is yours."],
-    ["Or join the waitlist", "If the event is full you are queued, and move up automatically when a seat frees."],
-  ];
+/**
+ * Who is in, and who is waiting. Nothing is shown until somebody is: two
+ * empty boxes say less than no box at all.
+ */
+function Attendees({ event }: { event: EventView }) {
+  if (event.confirmed.length === 0 && event.waitlist.length === 0) return null;
   return (
     <Card>
-      <h2 className="text-[17px] font-semibold">How signing up works</h2>
-      <ol className="rows mt-2">
-        {steps.map(([title, body], i) => (
-          <li key={title} className="flex gap-4 py-4">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fill text-[13px] font-semibold text-muted">
-              {i + 1}
-            </span>
-            <div>
-              <p className="text-[15px] font-medium">{title}</p>
-              <p className="mt-0.5 text-[15px] text-muted">{body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </Card>
-  );
-}
+      {event.confirmed.length > 0 && (
+        <>
+          <h2 className="text-[17px] font-semibold">
+            Has a seat <span className="font-normal text-faint">{event.confirmed.length}</span>
+          </h2>
+          <ol className="rows mt-2">
+            {event.confirmed.map((p, i) => (
+              <li key={`c-${p.name}-${i}`} className="flex min-h-14 items-center gap-3 py-2">
+                <Avatar name={p.name} />
+                <span className="text-[17px]">{p.name}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
-function AttendeeList({
-  title,
-  people,
-  empty,
-  numbered,
-}: {
-  title: string;
-  people: EventView["confirmed"];
-  empty: string;
-  numbered?: boolean;
-}) {
-  return (
-    <Card>
-      <h2 className="text-[17px] font-semibold">
-        {title} <span className="font-normal text-faint">{people.length}</span>
-      </h2>
-      {people.length === 0 ? (
-        <p className="mt-3 text-[15px] text-faint">{empty}</p>
-      ) : (
-        <ol className="rows mt-2">
-          {people.map((p, i) => (
-            <li key={`${p.name}-${i}`} className="flex min-h-14 items-center gap-3 py-2">
-              {numbered && (
+      {event.waitlist.length > 0 && (
+        <>
+          <h2 className={`text-[17px] font-semibold ${event.confirmed.length > 0 ? "mt-6" : ""}`}>
+            Waiting <span className="font-normal text-faint">{event.waitlist.length}</span>
+          </h2>
+          <ol className="rows mt-2">
+            {event.waitlist.map((p, i) => (
+              <li key={`w-${p.name}-${i}`} className="flex min-h-14 items-center gap-3 py-2">
                 <span className="w-5 shrink-0 text-center text-[15px] tabular-nums text-faint">
                   {p.position ?? i + 1}
                 </span>
-              )}
-              <Avatar name={p.name} />
-              <span className="text-[17px]">{p.name}</span>
-            </li>
-          ))}
-        </ol>
+                <Avatar name={p.name} />
+                <span className="text-[17px]">{p.name}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {/* Only names are shown: the API never returns an address. */}
     </Card>
@@ -284,11 +255,17 @@ function SignupFlow({ event, onChanged }: { event: EventView; onChanged: () => P
         <div className="space-y-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[20px] font-semibold tracking-[-0.01em]">
-              {soldOut ? "Join the waitlist" : "Take a seat"}
+              {step === "done" && result
+                ? result.status === "confirmed"
+                  ? "You have a seat"
+                  : "You are on the list"
+                : soldOut
+                  ? "Join the waitlist"
+                  : "Take a seat"}
             </h2>
             {step === "done" && result && <StatusPill status={result.status} />}
           </div>
-          <Steps steps={["Details", "Code", "Done"]} current={stepIndex} />
+          {step !== "done" && <Steps steps={["Details", "Code", "Done"]} current={stepIndex} />}
         </div>
 
         {step === "form" && (
@@ -396,16 +373,29 @@ function SignupFlow({ event, onChanged }: { event: EventView; onChanged: () => P
           </form>
         )}
 
+        {/* The ticket: one number, and what happens next. */}
         {step === "done" && result && (
           <div className="space-y-4">
-            <Notice kind="success">{result.message}</Notice>
-            {result.waitlistPosition && (
-              <div className="rounded-[var(--radius-field)] bg-fill px-4 py-5 text-center">
-                <p className="text-[13px] text-muted">Your place in the queue</p>
-                <p className="mt-1 text-[34px] font-bold leading-none tabular-nums">#{result.waitlistPosition}</p>
-                <p className="mt-2 text-[13px] text-muted">We email you if a seat opens up.</p>
+            {result.status === "confirmed" ? (
+              <div className="rounded-[var(--radius-field)] bg-success-soft px-4 py-7 text-center">
+                <p className="text-[44px] leading-none text-success">✓</p>
+                <p className="mt-3 text-[17px] font-semibold">Your seat is confirmed</p>
+                <p className="mt-1 text-[15px] text-muted">{event.title}</p>
+              </div>
+            ) : (
+              <div className="rounded-[var(--radius-field)] bg-warning-soft px-4 py-6 text-center">
+                <p className="text-[13px] font-medium text-warning">Your place in the queue</p>
+                <p className="mt-1 text-[56px] font-bold leading-none tabular-nums text-warning">
+                  #{result.waitlistPosition ?? "—"}
+                </p>
+                <p className="mt-2 text-[15px] text-muted">
+                  {result.waitlistPosition && result.waitlistPosition > 1
+                    ? `${result.waitlistPosition - 1} ahead of you`
+                    : "You are next in line"}
+                </p>
               </div>
             )}
+            <p className="text-center text-[15px] text-muted">{result.message}</p>
           </div>
         )}
       </div>
