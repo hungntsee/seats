@@ -1,6 +1,9 @@
-# Build a static binary, then ship it on alpine so the image stays small and
-# holds nothing but the API.
-FROM golang:1.24-alpine AS build
+# syntax=docker/dockerfile:1
+
+# Build a fully static binary, then ship it on scratch: the runtime image holds
+# the binary and a CA bundle and nothing else, so there is no package manager,
+# no shell and no distro to keep patched.
+FROM golang:1.25-alpine AS build
 WORKDIR /src
 
 # Dependencies first, so editing the code does not refetch them.
@@ -10,13 +13,12 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates tzdata wget \
-    && adduser -D -u 10001 seats
-COPY --from=build /out/api /usr/local/bin/api
-# Runs as a normal user, not root.
-USER seats
+FROM scratch
+# For TLS to an SMTP provider. Mailpit locally needs none, but an image that
+# cannot verify a certificate is a trap for whoever deploys this later.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/api /api
+# Numeric, because scratch has no /etc/passwd: the API never runs as root.
+USER 10001:10001
 EXPOSE 8080
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-    CMD wget -q -O- http://127.0.0.1:8080/api/v1/health || exit 1
-ENTRYPOINT ["/usr/local/bin/api"]
+ENTRYPOINT ["/api"]

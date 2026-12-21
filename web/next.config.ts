@@ -1,11 +1,12 @@
 import type { NextConfig } from "next";
 
-// Locally and in docker compose the browser only ever talks to this app: /api/*
-// is proxied to the API container, so there is no CORS to configure and no API
-// address to put in the client bundle.
+// Under docker compose the browser only ever talks to this app: /api/* is
+// proxied to the API container, so there is no CORS to configure and no API
+// address baked into the client bundle.
 //
-// On Vercel the API is on another host, so NEXT_PUBLIC_API_BASE_URL is set at
-// build time and the browser calls it directly; the API allows that one origin.
+// If the API is ever hosted somewhere else, NEXT_PUBLIC_API_BASE_URL is set at
+// build time instead, the browser calls it directly, and the rewrite switches
+// itself off.
 // Read when `next build` runs, not per request: Next resolves rewrites during
 // the build and writes them into the routes manifest. In docker compose it is
 // a build arg for that reason.

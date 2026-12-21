@@ -1,8 +1,11 @@
 # One command to run everything: docker compose up
 #
-# The values here are for local use only and are deliberately in the file, so a
-# reviewer needs no .env. Real secrets live in the host's environment; see
-# .env.example.
+# Four containers: PostgreSQL, Mailpit (which catches the emails so you can read
+# the codes at http://localhost:8025), the API and the web app.
+#
+# The values here are throwaway, for your own machine, and deliberately in the
+# file so there is no .env to write first. .env.example documents every setting
+# for running the API outside compose.
 services:
   db:
     image: postgres:16-alpine

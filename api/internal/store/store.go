@@ -15,8 +15,8 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Open creates the pool and waits for the database to answer. Neon's free tier
-// suspends after a few idle minutes, so the first connection can be slow.
+// Open creates the pool. It does not connect yet: WaitReady does that, because
+// on a first `docker compose up` PostgreSQL may still be starting.
 func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {

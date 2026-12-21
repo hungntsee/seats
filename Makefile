@@ -35,4 +35,4 @@ fmt:
 explain:
 	docker compose up -d db
 	@until docker compose exec -T db pg_isready -U seats -d seats >/dev/null 2>&1; do sleep 1; done
-	cd api && TEST_DATABASE_URL="$(DB_URL)" go test ./internal/seats/ -run TestExplainPromotionQuery -v -count=1
+	cd api && TEST_DATABASE_URL="$(DB_URL)" go test ./internal/httpapi/ -run TestExplainPromotionQuery -v -count=1
