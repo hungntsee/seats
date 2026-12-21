@@ -83,16 +83,13 @@ func (s *Service) GetEvent(ctx context.Context, eventID string) (*EventView, err
 			return nil, err
 		}
 
-		confirmedList, err := listAttendees(ctx, tx, ev.id, StatusConfirmed)
+		confirmedList, err := listPlaces(ctx, tx, ev.id, StatusConfirmed)
 		if err != nil {
 			return nil, err
 		}
-		waitlist, err := listAttendees(ctx, tx, ev.id, StatusWaitlisted)
+		waitlist, err := listPlaces(ctx, tx, ev.id, StatusWaitlisted)
 		if err != nil {
 			return nil, err
-		}
-		for i := range waitlist {
-			waitlist[i].Position = i + 1
 		}
 
 		view = &EventView{
@@ -112,11 +109,12 @@ func (s *Service) GetEvent(ctx context.Context, eventID string) (*EventView, err
 	return view, nil
 }
 
-// listAttendees returns names only. Emails never leave the database: anyone
-// with the event link can read this page.
-func listAttendees(ctx context.Context, tx pgx.Tx, eventID, status string) ([]Attendee, error) {
+// listPlaces counts the signups in a status and numbers them in the order
+// they signed up. It selects no name and no address: the event page shows how
+// many places are taken and how long the queue is, never who is in it.
+func listPlaces(ctx context.Context, tx pgx.Tx, eventID, status string) ([]Place, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT name, submitted_at FROM signups
+		SELECT row_number() OVER (ORDER BY submitted_at, seq) FROM signups
 		 WHERE event_id = $1::uuid AND status = $2
 		 ORDER BY submitted_at, seq`, eventID, status)
 	if err != nil {
@@ -124,13 +122,13 @@ func listAttendees(ctx context.Context, tx pgx.Tx, eventID, status string) ([]At
 	}
 	defer rows.Close()
 
-	out := []Attendee{}
+	out := []Place{}
 	for rows.Next() {
-		var a Attendee
-		if err := rows.Scan(&a.Name, &a.JoinedAt); err != nil {
+		var p Place
+		if err := rows.Scan(&p.Position); err != nil {
 			return nil, fmt.Errorf("scan %s: %w", status, err)
 		}
-		out = append(out, a)
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }

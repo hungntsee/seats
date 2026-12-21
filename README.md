@@ -99,7 +99,10 @@ The brief leaves some things open. These are the calls I made.
   endpoint cannot be used to ask whether somebody signed up.
 - **One live signup per email per event**, case-insensitive. Cancel and you can
   sign up again, at the back of the line.
-- **The event page shows names only**, never addresses.
+- **The event page names nobody.** Anyone with the link can open it, so it
+  shows how many places are taken and how long the queue is, not who is in it.
+  The API sends no name and no address with the event, so there is nothing to
+  read out of the response either.
 - **Capacity is at least 1 and fixed after creation.** Events cannot start in
   the past, and signing up and cancelling close when the event starts.
 - **Times are stored in UTC** and shown in the browser's timezone.
@@ -288,8 +291,9 @@ is. What follows from that:
 - **Cancelling needs the code.** Knowing an address changes nothing, and the
   request endpoint answers identically for an address that signed up and one
   that did not, so it cannot be used to enumerate attendees.
-- **The API never returns an address.** The event page is public and shows
-  names only.
+- **The API returns no name and no address with an event.** The event view is
+  counts and positions. A page anyone with the link can open should not name
+  the people on it, and what is never sent cannot leak from the browser.
 - **Per-IP rate limits** on the endpoints that send mail (5 per 10 minutes) and
   the ones that check codes (20), both with `Retry-After`. The client address is
   read from `X-Forwarded-For` only for as many proxy hops as the operator says

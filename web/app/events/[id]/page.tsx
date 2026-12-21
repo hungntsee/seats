@@ -12,7 +12,6 @@ import {
   type VerifyResult,
 } from "@/lib/api";
 import {
-  Avatar,
   Button,
   Card,
   Field,
@@ -163,50 +162,68 @@ function EventHero({ event }: { event: EventView }) {
 }
 
 /**
- * Who is in, and who is waiting. Nothing is shown until somebody is: two
- * empty boxes say less than no box at all.
+ * How full the event is, and how long the queue is — without naming anybody.
+ * Other people's names are nobody else's business, so the page shows places,
+ * not persons.
  */
 function Attendees({ event }: { event: EventView }) {
-  if (event.confirmed.length === 0 && event.waitlist.length === 0) return null;
+  const taken = event.seatsTaken;
+  const held = event.seatsOnHold;
+  const free = Math.max(0, event.capacity - taken - held);
+  const waiting = event.waitlist.length;
+  if (taken === 0 && held === 0 && waiting === 0) return null;
+
   return (
     <Card>
-      {event.confirmed.length > 0 && (
-        <>
-          <h2 className="text-[17px] font-semibold">
-            Has a seat <span className="font-normal text-faint">{event.confirmed.length}</span>
-          </h2>
-          <ol className="rows mt-2">
-            {event.confirmed.map((p, i) => (
-              <li key={`c-${p.name}-${i}`} className="flex min-h-14 items-center gap-3 py-2">
-                <Avatar name={p.name} />
-                <span className="text-[17px]">{p.name}</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      <h2 className="text-[17px] font-semibold">
+        Seats <span className="font-normal text-faint">{taken + held} of {event.capacity}</span>
+      </h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {Array.from({ length: taken }, (_, i) => (
+          <Seat key={`t-${i}`} tone="taken" label={`Seat ${i + 1}: taken`} />
+        ))}
+        {Array.from({ length: held }, (_, i) => (
+          <Seat key={`h-${i}`} tone="held" label={`Seat ${taken + i + 1}: held, not confirmed`} />
+        ))}
+        {Array.from({ length: free }, (_, i) => (
+          <Seat key={`f-${i}`} tone="free" label={`Seat ${taken + held + i + 1}: free`} />
+        ))}
+      </div>
+      <p className="mt-3 text-[13px] text-faint">
+        Filled is confirmed, outlined is held for someone entering their code, empty is free.
+      </p>
 
-      {event.waitlist.length > 0 && (
+      {waiting > 0 && (
         <>
-          <h2 className={`text-[17px] font-semibold ${event.confirmed.length > 0 ? "mt-6" : ""}`}>
-            Waiting <span className="font-normal text-faint">{event.waitlist.length}</span>
+          <h2 className="mt-6 text-[17px] font-semibold">
+            Queue <span className="font-normal text-faint">{waiting}</span>
           </h2>
-          <ol className="rows mt-2">
+          <ol className="mt-3 flex flex-wrap gap-2">
             {event.waitlist.map((p, i) => (
-              <li key={`w-${p.name}-${i}`} className="flex min-h-14 items-center gap-3 py-2">
-                <span className="w-5 shrink-0 text-center text-[15px] tabular-nums text-faint">
-                  {p.position ?? i + 1}
-                </span>
-                <Avatar name={p.name} />
-                <span className="text-[17px]">{p.name}</span>
+              <li
+                key={`q-${i}`}
+                className="flex h-9 min-w-11 items-center justify-center rounded-full bg-fill px-3 text-[15px] font-medium tabular-nums text-muted"
+              >
+                #{p.position || i + 1}
               </li>
             ))}
           </ol>
+          <p className="mt-3 text-[13px] text-faint">
+            Everyone keeps the place they signed up for. The first in the queue takes the next seat that frees.
+          </p>
         </>
       )}
-      {/* Only names are shown: the API never returns an address. */}
     </Card>
   );
+}
+
+function Seat({ tone, label }: { tone: "taken" | "held" | "free"; label: string }) {
+  const styles = {
+    taken: "bg-accent",
+    held: "border-2 border-dashed border-accent bg-transparent",
+    free: "bg-fill",
+  }[tone];
+  return <span title={label} aria-label={label} role="img" className={`h-9 w-9 rounded-full ${styles}`} />;
 }
 
 /** Sign up, then enter the code from the email. */

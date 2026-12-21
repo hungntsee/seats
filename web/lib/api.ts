@@ -27,7 +27,8 @@ export class ApiError extends Error {
   }
 }
 
-export type Attendee = { name: string; joinedAt: string; position?: number };
+/** One seat or one spot in the queue. The API never names who holds it. */
+export type Place = { position: number };
 
 export type EventView = {
   id: string;
@@ -38,8 +39,8 @@ export type EventView = {
   seatsTaken: number;
   seatsOnHold: number;
   hasStarted: boolean;
-  confirmed: Attendee[];
-  waitlist: Attendee[];
+  confirmed: Place[];
+  waitlist: Place[];
 };
 
 export type SignupResult = {

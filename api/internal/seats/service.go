@@ -56,22 +56,25 @@ type Event struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// Attendee is one person on the event page. Emails are never included.
-type Attendee struct {
-	Name     string    `json:"name"`
-	JoinedAt time.Time `json:"joinedAt"`
-	Position int       `json:"position,omitempty"`
+// Place is one seat or one spot in the queue, as the event page shows it.
+//
+// It carries a position and nothing else. Who holds a place is between that
+// person and the organiser: a page anyone with the link can open should not
+// name them, and what is not sent cannot leak, so the name never leaves the
+// database.
+type Place struct {
+	Position int `json:"position"`
 }
 
 // EventView is what GET /events/{id} returns.
 type EventView struct {
 	Event
-	SeatsLeft   int        `json:"seatsLeft"`
-	SeatsTaken  int        `json:"seatsTaken"`
-	SeatsOnHold int        `json:"seatsOnHold"`
-	HasStarted  bool       `json:"hasStarted"`
-	Confirmed   []Attendee `json:"confirmed"`
-	Waitlist    []Attendee `json:"waitlist"`
+	SeatsLeft   int     `json:"seatsLeft"`
+	SeatsTaken  int     `json:"seatsTaken"`
+	SeatsOnHold int     `json:"seatsOnHold"`
+	HasStarted  bool    `json:"hasStarted"`
+	Confirmed   []Place `json:"confirmed"`
+	Waitlist    []Place `json:"waitlist"`
 }
 
 // SubmitResult is what POST /events/{id}/signups returns.

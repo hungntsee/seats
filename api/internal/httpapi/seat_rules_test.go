@@ -107,7 +107,7 @@ func TestExpiredHoldReleasesTheSeatAndPromotesTheWaitlist(t *testing.T) {
 	}
 
 	// B arrives, is queued because the seat is held, and verifies.
-	_, bStatus := app.signUpAndVerify(eventID, "B Tran", "b@example.com")
+	bID, bStatus := app.signUpAndVerify(eventID, "B Tran", "b@example.com")
 	if bStatus != "waitlisted" {
 		t.Fatalf("B should be waitlisted while A holds the seat, got %s", bStatus)
 	}
@@ -126,8 +126,15 @@ func TestExpiredHoldReleasesTheSeatAndPromotesTheWaitlist(t *testing.T) {
 		t.Fatalf("B should now hold the seat, so 0 left, got %v", view["seatsLeft"])
 	}
 	confirmed := view["confirmed"].([]any)
-	if len(confirmed) != 1 || confirmed[0].(map[string]any)["name"].(string) != "B Tran" {
-		t.Fatalf("B should be the confirmed attendee, got %v", confirmed)
+	if len(confirmed) != 1 {
+		t.Fatalf("B should hold the only confirmed place, got %v", confirmed)
+	}
+	// The page shows places, not people: a name here would be a leak.
+	if _, named := confirmed[0].(map[string]any)["name"]; named {
+		t.Fatalf("the event view must not name anybody, got %v", confirmed[0])
+	}
+	if app.statusOf(bID) != "confirmed" {
+		t.Fatalf("B should be the confirmed signup, got %s", app.statusOf(bID))
 	}
 	if len(view["waitlist"].([]any)) != 0 {
 		t.Fatalf("the waitlist should be empty, got %v", view["waitlist"])
@@ -158,7 +165,7 @@ func TestCancellingAConfirmedSeatPromotesTheFirstWaitlister(t *testing.T) {
 	eventID := app.createEvent("Cancel and promote", 1)
 
 	app.signUpAndVerify(eventID, "Keeper", "keeper@example.com")
-	_, firstStatus := app.signUpAndVerify(eventID, "First Waiter", "first@example.com")
+	firstID, firstStatus := app.signUpAndVerify(eventID, "First Waiter", "first@example.com")
 	secondID, _ := app.signUpAndVerify(eventID, "Second Waiter", "second@example.com")
 	if firstStatus != "waitlisted" {
 		t.Fatalf("the second person should be waitlisted, got %s", firstStatus)
@@ -188,8 +195,11 @@ func TestCancellingAConfirmedSeatPromotesTheFirstWaitlister(t *testing.T) {
 
 	_, view := app.get("/api/v1/events/" + eventID)
 	confirmed := view["confirmed"].([]any)
-	if len(confirmed) != 1 || confirmed[0].(map[string]any)["name"].(string) != "First Waiter" {
-		t.Fatalf("want First Waiter confirmed, got %v", confirmed)
+	if len(confirmed) != 1 {
+		t.Fatalf("want exactly one confirmed place, got %v", confirmed)
+	}
+	if got := app.statusOf(firstID); got != "confirmed" {
+		t.Fatalf("want the first waiter confirmed, got %s", got)
 	}
 
 	// Giving up a waitlist place frees no seat, so nobody is promoted.
