@@ -12,15 +12,19 @@ model](docs/security.md), and [how the last seat is settled](docs/correctness.md
 ## Two deliberate differences from the brief
 
 **Signing up holds the seat for 10 minutes and emails a 6-digit code**, and the
-spot only becomes real once the code is entered. Without it, knowing somebody's
-address is enough to cancel their seat, and the waitlist fills with addresses
-nobody can be reached at. The reasoning is
-[below](#what-the-brief-asked-for-and-the-two-i-added).
+spot only becomes real once the code is entered — without it, knowing an address
+is enough to cancel somebody's seat. [Why that was worth
+building](#what-the-brief-asked-for-and-the-two-i-added).
 
 **The attendee list and the waitlist are on the organiser's page, not the public
-one.** The brief asks the event page to show both; a page anyone with the link
-can open should not name the people on it. The public page shows counts and your
-own place in line, and the organiser, behind a token, sees the names.
+event page.** The brief asks the event page to show both lists, and a page
+anyone with the link can open should not name the people on it. So the public
+page shows counts and your own place in line, and both lists — every name and
+address, who is holding a seat, who is waiting and in what order — are at
+`/admin/events/{id}`, one door further in: open
+<http://localhost:3000/admin>, paste the organiser token from
+[Run it](#run-it), and click the event. Nothing the brief asks for is missing;
+it is behind the token.
 
 ## Run it
 
@@ -42,14 +46,15 @@ account, no API key, no `.env` to write first.
 - API health: <http://localhost:8080/api/v1/health>
 
 There is no mail server under compose, so every email is written to the API's
-log, and `DEMO_SHOW_CODES=true` also returns the code with the response — the
-web app shows it in a small "Demo code" pill with a Fill button. Both are for
-trying the app locally; the flag is off by default, and
+log and `DEMO_SHOW_CODES=true` also returns the code with the response — the web
+app shows it in a small "Demo code" pill with a Fill button. Both are for trying
+the app locally; the flag is off by default, and
 [docs/security.md](docs/security.md) says what it gives up. The values in
-`docker-compose.yml` are local-only and deliberately in the file, so a reviewer
+`docker-compose.yml` are local-only and deliberately committed, so a reviewer
 needs nothing before `docker compose up`; `.env.example` documents every setting
-the API reads. To start over from an empty database:
-`docker compose down -v && docker compose up`, or `make fresh`.
+the API reads. Start over from an empty database with `make fresh`, and run the
+tests with `make test` — [what they cover, and
+why](#tests-and-why-i-chose-them) is below.
 
 ### Try the interesting part in a minute
 
@@ -65,20 +70,6 @@ the API reads. To start over from an empty database:
    your ticket turns into a seat on its own. The organiser's **Remove** does the
    same, and you can watch both screens at once.
 
-## Run the tests
-
-```bash
-make test        # unit and integration; brings up PostgreSQL with compose
-make test-unit   # the code rules only, no database needed
-make e2e         # the browser journey, against a running docker compose up
-```
-
-Or point them at any PostgreSQL you like:
-
-```bash
-cd api && TEST_DATABASE_URL='postgres://...' go test ./... -count=1
-```
-
 ## How it works
 
 The organiser creates the event — title, date, capacity, optionally a minimum
@@ -89,9 +80,8 @@ age — and shares the link. From there it is four steps:
 2. **Enter the code.** A held seat becomes confirmed. A queue entry becomes
    confirmed if a seat has come free in the meantime, and otherwise joins the
    waitlist.
-3. **Your ticket.** One link shows your seat, or your place in line and how many
-   people are ahead of you, and turns into a confirmed seat on its own when one
-   comes free.
+3. **Your ticket.** One link shows your seat, or your place in line, and becomes
+   a confirmed seat on its own when one comes free.
 4. **Cancel.** Enter your email on the event page, get a code, enter it. If that
    frees a seat, the first verified person waiting takes it and is emailed. The
    organiser's **Remove** has the same effect.
@@ -113,15 +103,15 @@ The brief leaves some things open. These are the calls I made.
 
 - **One organiser, one shared token.** Creating events, seeing who is coming and
   removing somebody sit behind `ADMIN_TOKEN`; attendees need no account. A real
-  product would have organiser accounts; a single token is the smallest thing
-  that puts the two sides on opposite sides of a door.
+  product would have organiser accounts; one token is the smallest thing that
+  puts the two sides on opposite sides of a door.
 - **Emails carry codes, never links**, so nobody is asked to click something
   that arrived by mail.
 - **Signing up reserves your place.** Whoever clicks first gets the seat held
   for 10 minutes; if they never enter the code, the seat goes back.
 - **Waitlist order is by the moment you clicked**, but you only count as
   waitlisted, and can only be promoted, once you have entered your code — so
-  somebody who clicked earlier but verifies later can still slot in ahead of
+  somebody who clicked earlier and verifies later can still slot in ahead of
   you, for at most 10 minutes.
 - **Asking for a new code does not extend the hold**, and the wrong-try count
   carries over. Five wrong codes release the place.
@@ -145,9 +135,8 @@ All four required features are here: create an event with a name, date and
 capacity; an event page with the seats left, the confirmed list and the
 waitlist; signup with name and email, which either takes a seat or joins the
 waitlist and tells you your position; and cancel, which hands the freed seat to
-the first person on the waitlist automatically. The two lists are on the
-organiser's page rather than the public one, for the reason at the top of this
-file.
+the first person waiting. The two lists are on the organiser's page rather than
+the public one, for the reason at the top of this file.
 
 **The first extra feature is email verification: a 6-digit code, and a 10-minute
 hold while you enter it.** The brief invites one extra feature with a reason,
@@ -171,34 +160,33 @@ prove it.
 
 ## Key decisions and trade-offs
 
-- **Go rather than .NET.** The job description prefers Go, and the shape of this
-  problem — one row lock, one partial unique index, a handful of endpoints — is
-  the same in either. The standard library covers the HTTP routing, the SMTP
-  client and the crypto, so the dependency list is one line: `pgx`. The API
-  image is a static binary on `scratch`, 15 MB, with no shell in it.
+- **Go rather than .NET.** The job description prefers Go, and this problem —
+  one row lock, one partial unique index, a handful of endpoints — is the same
+  shape in either. The standard library covers the routing, the SMTP client and
+  the crypto, so the dependency list is one line: `pgx`. The API image is a
+  static binary on `scratch`, 15 MB, with no shell in it.
 - **PostgreSQL only, no Redis or queue.** Seat holds need transactions and row
   locks, which is exactly what a relational database is for.
-- **A flat structure.** One Go module with packages by feature, one web app with
-  a screen per step. No Clean Architecture, no CQRS, no repository layer: the
-  domain is small enough that an extra layer would cost a reviewer time and buy
-  nothing.
+- **A flat structure.** One Go module with packages by feature. No Clean
+  Architecture, no CQRS, no repository layer: the domain is small enough that an
+  extra layer would cost a reviewer time and buy nothing.
 - **A screen per step.** Sign up, enter the code and your ticket are three
   routes, not three states of one page, so a reload during code entry stays
   where it was and the back button means what it looks like it means. The web
   app keeps only the signup id in `localStorage`; everything shown comes from
   the API.
-- **Hold the seat when somebody clicks**, rather than first-to-verify-wins. It
-  is fairer to whoever got there first, and the seat count a visitor sees is the
-  truth. The cost is expiry handling and the risk of throwaway addresses holding
-  seats — limited by one live signup per address, a per-IP rate limit and the
-  10-minute expiry. A captcha would be the next step, and is not worth it here.
+- **Hold the seat when somebody clicks**, rather than first-to-verify-wins:
+  fairer to whoever got there first, and the seat count a visitor sees is the
+  truth. The cost is expiry handling and throwaway addresses holding seats —
+  limited by one live signup per address, a per-IP rate limit and the 10-minute
+  expiry. A captcha would be the next step, and is not worth it here.
 - **Lock the event row with `SELECT ... FOR UPDATE`**, rather than SERIALIZABLE
   with retries: easier to reason about, and other events are unaffected. A
   popular event serialises its own writes, which at this size costs nothing. The
   transaction is in [docs/correctness.md](docs/correctness.md).
 - **Release expired holds at the start of every request to that event**, instead
-  of a background job. Seat counts are therefore always correct, and there is no
-  scheduler to run, fail or test. The trade-off: a promotion caused by an expired
+  of a background job: seat counts are always correct and there is no scheduler
+  to run, fail or test. The trade-off is that a promotion caused by an expired
   hold is emailed when the next request touches that event — immediate on a busy
   event, delayed on an idle demo. An outbox and a sweeper would fix it.
 - **Reads take the write lock too.** `GET /events/{id}` runs the same release and
@@ -215,10 +203,22 @@ prove it.
 
 ## Tests and why I chose them
 
+```bash
+make test        # unit and integration; brings up PostgreSQL with compose
+make test-unit   # the code rules only, no database needed
+make e2e         # the browser journey, against a running docker compose up
+```
+
+Or point them at any PostgreSQL you like:
+
+```bash
+cd api && TEST_DATABASE_URL='postgres://...' go test ./... -count=1
+```
+
 Integration tests go through the real router against a **real PostgreSQL**, with
-a clock the test moves and a mailbox it reads. Not an in-memory database:
-everything worth testing here depends on transactions, `FOR UPDATE` and a partial
-unique index, so a fake would let those tests pass while the app oversold seats.
+a clock the test moves and a mailbox it reads — not an in-memory database, since
+everything worth testing depends on transactions, `FOR UPDATE` and a partial
+unique index, and a fake would let the tests pass while the app oversold seats.
 
 | Test | Why it is worth the time |
 | --- | --- |
@@ -243,8 +243,8 @@ needs no database. `go test ./... -race` is clean.
 **One end-to-end test**, in `e2e/`, drives a real browser through the journey
 that crosses both sides and cannot be tested from either alone: the organiser
 creates a one-seat event, A takes the seat, B joins the waitlist, the organiser
-removes A, and B's ticket turns into a confirmed seat on its own while a third
-browser sees only counts on the public page.
+removes A, and B's ticket becomes a confirmed seat on its own while a third
+browser sees only counts.
 
 `.github/workflows/ci.yml` runs gofmt, `go vet` and the integration tests against
 a PostgreSQL service container, and typechecks and builds the web app, on every
@@ -276,14 +276,6 @@ push.
   `TRUSTED_PROXY_HOPS` set to match the proxy in front, and
   `CORS_ALLOWED_ORIGINS` set to the web app's origin. The settings are all
   there; nothing in the code would change.
-
-## Time spent
-
-| Phase | Actual |
-| --- | --- |
-| Requirements analysis, tech stack and implementation plan | 45 min |
-| Implementation and product review | 120 min |
-| **Total** | **2 h 45 min** |
 
 ## AI usage notes
 
