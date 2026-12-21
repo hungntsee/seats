@@ -118,7 +118,7 @@ func listAttendees(ctx context.Context, tx pgx.Tx, eventID, status string) ([]At
 	rows, err := tx.Query(ctx, `
 		SELECT name, submitted_at FROM signups
 		 WHERE event_id = $1::uuid AND status = $2
-		 ORDER BY submitted_at, id`, eventID, status)
+		 ORDER BY submitted_at, seq`, eventID, status)
 	if err != nil {
 		return nil, fmt.Errorf("list %s: %w", status, err)
 	}
