@@ -211,10 +211,14 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
         </Title>
 
         <div className="flex flex-col gap-4 pt-2">
-          <CodeInput value={code} onChange={setCode} onComplete={(c) => void confirm(c)} disabled={busy} label="Cancellation code" />
+          {/* No onComplete here, unlike the verify screen: cancelling is the
+              destructive step, so entering the code must not carry it out.
+              The code only fills the boxes; Cancel My Spot does the rest. */}
+          <CodeInput value={code} onChange={setCode} disabled={busy} label="Cancellation code" />
           <DemoCode code={demo} onFill={setCode} />
           <p className="text-center text-[13px] leading-[1.4] text-muted">
-            If that address is registered, the code is on its way. Entering it cancels the spot.
+            If that address is registered, the code is on its way. Nothing is cancelled
+            until you confirm below.
           </p>
         </div>
 
