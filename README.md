@@ -1,0 +1,391 @@
+# Seats
+
+An event signup app with limited seats: organisers create an event, attendees
+sign up with an email they have to verify, the waitlist takes over when the
+event is full, and cancelling hands the seat to the next person automatically.
+
+Built as the Moviq Connect fullstack assessment.
+
+<!-- Before submitting: either the demo below is live, or delete this block. -->
+
+> **Live demo:** https://seats.nguyentienhung.website
+>
+> **The first click can take about a minute.** The API runs on Render's free
+> plan, which puts it to sleep after 15 idle minutes. The first request after
+> that waits while it starts again, and the page says "Starting the server,
+> this can take up to a minute". After that it answers normally. Running it
+> locally with `docker compose up` has no such delay.
+>
+> In the demo, codes are sent as real emails, so use an inbox you can open.
+
+## Run it locally
+
+You need Docker, and nothing else.
+
+```bash
+docker compose up
+```
+
+- Web: <http://localhost:3000>. The home page links to a seeded event that is
+  already full with two people waiting, so the waitlist and the promotion are
+  there to try immediately.
+- API health: <http://localhost:8080/api/v1/health>
+- **The emails, with the codes: <http://localhost:8025>** (Mailpit). Nothing
+  leaves your machine; every code the app sends lands here.
+
+The values in `docker-compose.yml` are local-only and deliberately in the file,
+so there is no `.env` to write first. `.env.example` lists the settings a
+deployed instance needs, and `DEPLOY.md` covers the free-plan hosting.
+
+### Try the interesting part in a minute
+
+1. Open the sample event: three seats, all taken, two people waiting.
+2. Sign up with any address. The event is full, so you join the queue.
+3. Read your code at <http://localhost:8025> and enter it: you are now on the
+   waitlist, and you can see your place.
+4. Cancel one of the confirmed seats: enter `an@example.com`, read the
+   cancellation code in Mailpit, enter it.
+5. The first person on the waitlist is confirmed instantly and gets an email.
+
+## Run the tests
+
+```bash
+make test        # unit and integration; brings up PostgreSQL with compose
+make test-unit   # the code rules only, no database needed
+```
+
+Or point them at any PostgreSQL you like:
+
+```bash
+cd api && TEST_DATABASE_URL='postgres://...' go test ./... -count=1
+```
+
+## How it works
+
+1. **Sign up.** If a seat is free it is held for you for 10 minutes; if the
+   event is full you join the queue. Either way a 6-digit code is emailed.
+2. **Enter the code.** A held seat becomes confirmed. A queue entry becomes
+   confirmed if a seat has come free in the meantime, and otherwise joins the
+   waitlist.
+3. **Cancel.** Enter your email on the event page, get a new code, enter it.
+   If that frees a seat, the first verified person on the waitlist takes it and
+   is emailed.
+
+A signup is in exactly one of six states:
+
+| Status | When | Holds a seat? | Can be promoted? |
+| --- | --- | --- | --- |
+| `held` | signed up while a seat was free, code not entered yet | yes, for 10 minutes | not needed |
+| `queued` | signed up while full, code not entered yet | no | no |
+| `confirmed` | entered the code, or was promoted | yes | — |
+| `waitlisted` | entered the code while still full | no | yes, by signup time |
+| `expired` | 10 minutes passed, or five wrong codes | no | no |
+| `cancelled` | gave the place up with a code | no | no |
+
+## Assumptions
+
+The brief leaves some things open. These are the calls I made.
+
+- **No accounts.** Anyone can create an event, and anyone with the link can see
+  it and sign up.
+- **An email is verified with a 6-digit code.** Emails contain codes only,
+  never links, so nobody is asked to click something that arrived by mail.
+- **Signing up reserves your place.** Whoever clicks first gets the seat held
+  for 10 minutes. If they never enter the code, the seat goes back.
+- **Waitlist order is by the moment you clicked**, but you only count as
+  waitlisted, and can only be promoted, once you have entered your code. So
+  somebody who clicked earlier but verifies later can still slot in ahead of
+  you, for at most 10 minutes.
+- **Asking for a new code does not extend the hold**, and the wrong-try count
+  carries over. Five wrong codes release the place.
+- **Knowing an address is not enough to cancel.** Cancelling needs a code sent
+  to that address.
+- **Asking for a cancellation code always gives the same answer**, so the
+  endpoint cannot be used to ask whether somebody signed up.
+- **One live signup per email per event**, case-insensitive. Cancel and you can
+  sign up again, at the back of the line.
+- **The event page shows names only**, never addresses.
+- **Capacity is at least 1 and fixed after creation.** Events cannot start in
+  the past, and signing up and cancelling close when the event starts.
+- **Times are stored in UTC** and shown in the browser's timezone.
+
+## Key decisions and trade-offs
+
+**Go rather than .NET for the API.** The job description prefers Go, and the
+shape of this problem (one row lock, one partial unique index, a handful of
+endpoints) is the same in either. The standard library covers the HTTP routing,
+the SMTP client and the crypto, so the dependency list is one line: `pgx`.
+
+**PostgreSQL only, no Redis or queue.** Seat holds need transactions and row
+locks, which is exactly what a relational database is for. There is no
+document-shaped data here and nothing that needs a second datastore.
+
+**A flat structure.** One Go module with packages by feature, one web app with
+two pages. No Clean Architecture, no CQRS, no repository layer: the domain is
+small enough that an extra layer would cost a reviewer time and buy nothing.
+
+**Hold the seat when somebody clicks, rather than first-to-verify-wins.** It is
+fairer to whoever got there first, and it means the seat count a visitor sees
+is the truth. The cost is expiry handling, and the risk that throwaway
+addresses hold seats; that is limited by one live signup per address, a per-IP
+rate limit and the 10-minute expiry. Somebody with many real inboxes could
+still hold several seats. A captcha would be the next step, and it is not worth
+it here.
+
+**Lock the event row with `SELECT ... FOR UPDATE`, rather than SERIALIZABLE
+with retries.** Easier to reason about and to read: changes to one event happen
+one at a time, and other events are not affected. The cost is that a popular
+event serialises its own writes, which for an event with tens or hundreds of
+seats is nothing.
+
+**Release expired holds at the start of every request to that event, instead of
+a background job.** Seat counts are therefore always correct, and there is no
+scheduler to run, fail or test. The trade-off: a promotion caused by an expired
+hold is emailed when the next request touches that event. On a busy event that
+is immediate; on an idle demo the email waits for the next visitor. An outbox
+and a sweeper would fix it, and that is in "What I'd do next".
+
+**Reads take the write lock too.** `GET /events/{id}` runs the same release and
+promote step, which is what keeps the numbers honest. It makes a page view a
+write. For this size of app that is the right trade; at a different scale the
+release would move to a sweeper and the read would be plain.
+
+**Waitlist position is computed when read** (`row_number()`), not stored, so
+cancelling never has to renumber anybody.
+
+**Emails are sent after the transaction commits**, never inside it. A slow or
+broken mail server cannot roll back a seat, and a rolled-back transaction never
+sends a code for a seat nobody holds. A failed send is logged, not retried.
+
+**Idempotency-Key on the POSTs.** Signing up is not naturally idempotent, and a
+double click or a mobile network retry would otherwise take a second seat. The
+key is stored with a hash of the request body, and the row is claimed before
+the handler runs, so two concurrent retries cannot both go through.
+
+## Correctness: the last seat
+
+Every change to an event's seats runs in one transaction that starts by locking
+that event's row:
+
+```sql
+SELECT capacity, starts_at FROM events WHERE id = $1 FOR UPDATE;
+
+-- 1. anything past its 10 minutes goes back
+UPDATE signups SET status = 'expired', expires_at = NULL
+ WHERE event_id = $1 AND status IN ('held','queued') AND expires_at <= $2;
+
+-- 2. fill free seats from the verified waitlist, earliest first,
+--    while confirmed + held < capacity
+UPDATE signups SET status = 'confirmed'
+ WHERE id = (SELECT id FROM signups
+              WHERE event_id = $1 AND status = 'waitlisted'
+              ORDER BY submitted_at, seq LIMIT 1)
+RETURNING name, email;   -- emailed after COMMIT
+
+-- 3. then hold a seat or join the queue, counting confirmed + held
+```
+
+Two people clicking for the last seat are serialised by PostgreSQL: the second
+transaction waits for the first to commit, sees the seat is taken, and joins the
+queue. On top of that, `ux_active_email` is a partial unique index, so even two
+requests from the same address in the same millisecond cannot both get a place;
+the loser gets a 409.
+
+Counting `confirmed + held` rather than `confirmed` is the detail that stops an
+event overselling, and `TestTwentyPeopleRaceForFiveSeats` is there to keep it
+that way.
+
+## API
+
+All routes are under `/api/v1`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/health` | liveness, including the database |
+| `POST` | `/events` | create an event |
+| `GET` | `/events/{id}` | event, seat counts, both lists by name |
+| `POST` | `/events/{id}/signups` | sign up: hold a seat or join the queue |
+| `POST` | `/signups/{id}/verify` | enter the code |
+| `POST` | `/signups/{id}/resend` | send a new code |
+| `POST` | `/events/{id}/cancel/request` | email a cancellation code |
+| `POST` | `/events/{id}/cancel/verify` | cancel with the code |
+
+Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
+document, `application/problem+json`, with a stable `code` for the client to
+branch on:
+
+```json
+{
+  "type": "/problems/duplicate_signup",
+  "title": "Duplicate signup",
+  "status": 409,
+  "detail": "That email already has a place for this event. Cancel it first if you want to sign up again.",
+  "instance": "/api/v1/events/.../signups",
+  "code": "duplicate_signup"
+}
+```
+
+Statuses in use: 400 (validation, bad code), 404, 409 (duplicate, event
+started, hold expired), 429 (rate limited, with `Retry-After`), 503 (database
+unreachable). `POST`s accept an `Idempotency-Key`; a replay comes back with
+`Idempotency-Replayed: true`.
+
+Quick tour with curl:
+
+```bash
+EVENT=$(curl -s localhost:8080/api/v1/events -H 'content-type: application/json' \
+  -d '{"title":"Demo","startsAt":"2027-03-01T10:00:00Z","capacity":1}' | jq -r .id)
+
+curl -s localhost:8080/api/v1/events/$EVENT/signups -H 'content-type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" -d '{"name":"Hung","email":"hung@example.com"}'
+
+# read the code at http://localhost:8025, then
+curl -s localhost:8080/api/v1/signups/<signupId>/verify -H 'content-type: application/json' \
+  -d '{"code":"123456"}'
+```
+
+## Security
+
+There is no login, so the code in the mailbox is the only proof of who somebody
+is. What follows from that:
+
+- Codes are 6 digits from `crypto/rand`, stored as **HMAC-SHA256 under a server
+  secret**, compared with `subtle.ConstantTimeCompare`. A leaked database alone
+  does not let anybody verify or forge a code.
+- **Five wrong tries release the place.** The count survives a resend, so asking
+  for new codes is not a way around it.
+- **A new code never extends the hold:** it expires with the hold, not ten
+  minutes from when it was asked for.
+- **Cancelling needs the code.** Knowing an address changes nothing, and the
+  request endpoint answers identically for an address that signed up and one
+  that did not, so it cannot be used to enumerate attendees.
+- **The API never returns an address.** The event page is public and shows
+  names only.
+- **Per-IP rate limits** on the endpoints that send mail (5 per 10 minutes) and
+  the ones that check codes (20), both with `Retry-After`. The client address is
+  read from `X-Forwarded-For` only for the number of proxy hops the operator
+  trusts, so nobody can fake their address with a header.
+- **Secrets only ever come from the environment.** The repository holds
+  `.env.example` and nothing else; `render.yaml` marks the three real secrets
+  `sync:false` so Render asks for them.
+- Bodies are capped at 16 KB, unknown JSON fields are rejected, mail headers are
+  stripped of CR and LF so a crafted name cannot inject one, and the container
+  runs as a non-root user.
+
+## Query plan
+
+The query that matters is the one that picks the next person to promote: it
+runs on every cancellation, every expiry and every page view. On a scratch
+database with 10,000 signups on one event:
+
+```
+Limit (actual time=0.015..0.015 rows=1 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan using ix_signups_event_status_submitted on signups
+        (actual time=0.014..0.014 rows=1 loops=1)
+        Index Cond: ((event_id = '...'::uuid) AND (status = 'waitlisted'::text))
+        Buffers: shared hit=4
+Planning Time: 0.220 ms
+Execution Time: 0.027 ms
+```
+
+An index scan reading four pages, no sort: `(event_id, status, submitted_at,
+seq)` gives the planner the filter and the order together, so the next person
+is read straight off the index rather than found by sorting ten thousand rows.
+
+That plan is a test, not a paste. `make explain` runs
+`TestExplainPromotionQuery`, which runs `EXPLAIN ANALYZE` on the same SQL the
+code runs and fails if the planner ever falls back to a sequential scan or a
+sort.
+
+## Tests and why I chose them
+
+Integration tests go through the real router against a **real PostgreSQL**, with
+a clock the test moves and a mailbox it reads. Not an in-memory database:
+everything worth testing here depends on transactions, `FOR UPDATE` and a
+partial unique index, so a fake would let those tests pass while the app
+oversold seats.
+
+| Test | Why it is worth the time |
+| --- | --- |
+| 20 people race for 5 seats | Overselling is the failure nobody forgives, and single-threaded tests never find it. Exactly 5 held and 15 queued, then 5 confirmed and 15 waitlisted. |
+| An expired hold releases its seat and promotes | The most delicate rule: no background job, and **exactly one** promotion email, not one per request that touches the event. |
+| Cancelling promotes the first person waiting | The rule the brief states outright. Cancelling a waitlist place promotes nobody. |
+| Somebody unverified is never promoted | What makes the email check worth anything: an earlier but unverified queue entry loses the seat to a later verified one. |
+| Five wrong codes release the place | Brute force has to cost something, and the seat has to come back in that same failed request. |
+| Resend extends nothing and resets nothing | Both are easy mistakes that would quietly undo the 10-minute rule and the five-try limit. |
+| Cancelling needs the code; emails are unique | No login, so this is the whole authorisation story. Also checks the uniform answer and the 409. |
+| The event page never contains an address | A public page; a leak here would be the worst bug in the app. |
+| Rate limit, Idempotency-Key, validation, closed event | The edges a reviewer will poke at. |
+| `internal/otp` unit tests | Expiry, replay, the five-try lock and the resend window are pure rules; they do not need a database and run in milliseconds. |
+
+`go test ./... -race` is clean.
+
+## What is not done, and what I would do next
+
+- **No organiser login.** Anybody with the link can create events and read the
+  page. With more time: an organiser account, an attendee list only they can
+  see, and the ability to change the capacity.
+- **Promotion emails wait for the next request** when they are caused by an
+  expired hold. An outbox table with a retrying sender and a small sweeper
+  would make them prompt and make a failed send recoverable instead of logged.
+- **The rate limiter is per instance**, in memory. With more than one instance
+  it would need to be shared, or moved to the gateway.
+- **No cleanup of `idempotency_keys`.** It needs a periodic delete of old rows.
+- **One database role.** Migrations and the app should not share credentials;
+  the app only needs data rights.
+- **Pagination.** Attendee lists are returned whole, which is fine for a few
+  hundred and wrong for a few thousand.
+- **No end-to-end browser test.** The flows were checked by hand and through
+  the API; a Playwright run over sign up, verify and cancel would be next.
+- **No captcha.** Somebody with many real inboxes can still hold several seats.
+
+## Time spent
+
+<!-- Fill in the actual column before submitting. -->
+
+| Phase | Planned | Actual |
+| --- | --- | --- |
+| Scaffold | 15 min | [ ] |
+| Schema and seed | 15 min | [ ] |
+| Holds, OTP, promotion | 45 min | [ ] |
+| Cancel, rate limit, errors | 20 min | [ ] |
+| Tests | 25 min | [ ] |
+| Web | 40 min | [ ] |
+| Clean run and README | 20 min | [ ] |
+| **Total** | **3 h** | **[ ]** |
+
+Deploying the demo took about [ ] minutes on top of that and is not counted.
+
+## AI usage notes
+
+<!--
+Fill these in yourself, in your own words, with what actually happened:
+what the model proposed, why it was wrong, what you changed, and the commit.
+Do not keep a point you cannot point at in the diff.
+-->
+
+Claude Code wrote most of this code. I reviewed each phase before committing it,
+and these are the places I changed what it produced.
+
+### 1. [short title]
+- What it produced: [ ]
+- Why that was wrong: [ ]
+- What I did instead: [ ] (commit [hash])
+
+### 2. [short title]
+- What it produced: [ ]
+- Why that was wrong: [ ]
+- What I did instead: [ ] (commit [hash])
+
+### 3. [short title]
+- What it produced: [ ]
+- Why that was wrong: [ ]
+- What I did instead: [ ] (commit [hash])
+
+### What I did not take on trust
+- [ ]
+
+## Part 1 answers
+
+In [PART1.md](PART1.md).
