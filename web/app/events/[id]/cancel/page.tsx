@@ -6,8 +6,9 @@ import { use, useEffect, useState } from "react";
 
 import { CodeInput, DemoCode } from "@/app/components/code";
 import { Body, Footer, NavBar, Screen, Title } from "@/app/components/screen";
-import { Button, Field, inputClass, Notice } from "@/app/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { Button, Field, GroupNote, inputClass, Notice, Row, Rows } from "@/app/components/ui";
+import { api, ApiError, type EventView } from "@/lib/api";
+import { dayAndMonth, time } from "@/lib/format";
 import { clearSpot, readSpot } from "@/lib/spot";
 
 /**
@@ -27,12 +28,18 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
   const [problem, setProblem] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ promoted: number } | null>(null);
+  const [done, setDone] = useState<{ promoted: number; freedSeat: boolean } | null>(null);
+  const [event, setEvent] = useState<EventView | null>(null);
 
   // Prefilled from the ticket this browser holds, if it holds one.
   useEffect(() => {
     const spot = readSpot(id);
     if (spot?.email) setEmail(spot.email);
+  }, [id]);
+
+  // Only for the screen at the end, which says what was given up.
+  useEffect(() => {
+    api.getEvent(id).then(setEvent).catch(() => undefined);
   }, [id]);
 
   async function requestCode() {
@@ -61,7 +68,7 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
     try {
       const result = await api.confirmCancel(id, email.trim(), entered);
       clearSpot(id);
-      setDone({ promoted: result.promotedCount });
+      setDone({ promoted: result.promotedCount, freedSeat: result.freedSeat });
     } catch (e) {
       setCode("");
       setProblem(e instanceof ApiError ? e.message : "The connection failed. Nothing has been changed.");
@@ -75,17 +82,62 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
       <Screen>
         <NavBar back={`/events/${id}`} label="Event" />
         <Body>
-          <div className="pt-12 text-center">
-            <Title
-              sub={
-                done.promoted > 0
-                  ? "Your place is given up, and the first person on the waitlist has the seat. They have been emailed."
-                  : "Your place is given up. The seat is free for whoever takes it next."
-              }
-            >
-              Place cancelled
-            </Title>
+          <div className="flex flex-col items-center gap-2 pt-3 text-center">
+            <span className="flex size-16 items-center justify-center rounded-full bg-fill">
+              <svg
+                width="30"
+                height="30"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--label-2)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+            <h1 className="mt-2 text-[34px] font-bold leading-[1.12] tracking-[-0.022em]">
+              Place Given Up
+            </h1>
+            <p className="text-[15px] leading-[1.45] text-muted">
+              {done.promoted > 0
+                ? "The first person on the waitlist has the seat already, and we\u2019ve emailed them."
+                : done.freedSeat
+                  ? "The seat is free again for whoever takes it next."
+                  : "You are off the waitlist. Nobody else moves."}
+            </p>
           </div>
+
+          <section className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
+            <div className="flex flex-col gap-1 px-5 py-[18px]">
+              <span className="text-[13px] font-semibold tracking-[0.04em] text-muted">CANCELLED</span>
+              <span className="text-[20px] font-bold tracking-[-0.01em]">{event?.title ?? "This event"}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3.5 border-t-[1.5px] border-dashed border-line px-5 pb-5 pt-4">
+              <Detail label="Date" value={event ? dayAndMonth(event.startsAt) : "\u2014"} />
+              <Detail label="Time" value={event ? time(event.startsAt) : "\u2014"} />
+            </div>
+          </section>
+
+          {event && !event.hasStarted ? (
+            <section>
+              <Rows>
+                <Row>
+                  <Link
+                    href={`/events/${id}/signup`}
+                    className="press flex-1 py-2.5 text-[17px] text-accent"
+                  >
+                    {event.seatsLeft > 0 ? "Sign up again" : "Join the waitlist"}
+                  </Link>
+                </Row>
+              </Rows>
+              <GroupNote>
+                Signing up again puts you at the back of the line, not back where you were.
+              </GroupNote>
+            </section>
+          ) : null}
         </Body>
         <Footer
           primary={
@@ -186,5 +238,14 @@ export default function CancelPage({ params }: { params: Promise<{ id: string }>
         }
       />
     </Screen>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className="text-[17px] font-semibold">{value}</div>
+    </div>
   );
 }

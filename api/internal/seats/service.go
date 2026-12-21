@@ -130,9 +130,13 @@ type CancelRequestResult struct {
 }
 
 // CancelResult is what POST /events/{id}/cancel/verify returns.
+//
+// FreedSeat says whether the cancelled place was a seat. Giving up a waitlist
+// place frees nothing, and the screen at the end should not claim it did.
 type CancelResult struct {
 	Status        string `json:"status"`
 	SeatsLeft     int    `json:"seatsLeft"`
+	FreedSeat     bool   `json:"freedSeat"`
 	PromotedCount int    `json:"promotedCount"`
 	Message       string `json:"message"`
 }

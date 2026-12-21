@@ -184,6 +184,9 @@ func TestCancellingAConfirmedSeatPromotesTheFirstWaitlister(t *testing.T) {
 	if body["promotedCount"].(float64) != 1 {
 		t.Fatalf("one person should have been promoted, got %v", body["promotedCount"])
 	}
+	if body["freedSeat"] != true {
+		t.Fatalf("giving up a confirmed seat should report a freed seat, got %v", body["freedSeat"])
+	}
 
 	// The seat went to the person who submitted first, and they were told.
 	if len(app.mail.To("first@example.com")) != 1 {
@@ -213,6 +216,9 @@ func TestCancellingAConfirmedSeatPromotesTheFirstWaitlister(t *testing.T) {
 	}
 	if body["promotedCount"].(float64) != 0 {
 		t.Fatalf("cancelling a waitlist place should promote nobody, got %v", body["promotedCount"])
+	}
+	if body["freedSeat"] != false {
+		t.Fatalf("giving up a waitlist place frees no seat, got %v", body["freedSeat"])
 	}
 	if got := app.statusOf(secondID); got != "cancelled" {
 		t.Fatalf("the second waiter should be cancelled, got %s", got)

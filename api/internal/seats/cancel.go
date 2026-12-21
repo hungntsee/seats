@@ -173,6 +173,7 @@ func (s *Service) ConfirmCancel(ctx context.Context, eventID string, in CancelVe
 		result = &CancelResult{
 			Status:        StatusCancelled,
 			SeatsLeft:     max(ev.capacity-confirmed-held, 0),
+			FreedSeat:     row.status == StatusConfirmed || row.status == StatusHeld,
 			PromotedCount: len(promoted),
 			Message:       "Your place has been cancelled.",
 		}

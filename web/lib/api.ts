@@ -84,6 +84,8 @@ export type SignupView = {
 export type CancelResult = {
   status: string;
   seatsLeft: number;
+  /** Whether the place given up was a seat. A waitlist place frees nothing. */
+  freedSeat: boolean;
   promotedCount: number;
   message: string;
 };
