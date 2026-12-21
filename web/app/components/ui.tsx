@@ -42,34 +42,11 @@ export function Row({
   );
 }
 
-/** A row that goes somewhere: the chevron says so. */
-export function LinkRow({ href, children, dimmed = false }: { href: string; children: ReactNode; dimmed?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={`press flex min-h-[60px] items-center gap-4 px-4 ${dimmed ? "opacity-55" : ""}`}
-    >
-      {children}
-      <Chevron />
-    </Link>
-  );
-}
-
 export function Chevron() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-faint" aria-hidden="true">
       <path d="M9 18l6-6-6-6" />
     </svg>
-  );
-}
-
-/** One of the numbers along the top of an organiser screen. */
-export function StatBox({ value, label }: { value: ReactNode; label: string }) {
-  return (
-    <div className="flex-1 rounded-[var(--radius-field)] bg-surface px-[18px] py-4">
-      <div className="text-[28px] font-bold tracking-[-0.02em] tabular-nums">{value}</div>
-      <div className="text-[13px] text-muted">{label}</div>
-    </div>
   );
 }
 
