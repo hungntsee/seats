@@ -232,7 +232,7 @@ func (s *Service) releaseAndPromote(ctx context.Context, tx pgx.Tx, ev eventRow,
 			   SET status = 'confirmed', updated_at = $2
 			 WHERE id = (SELECT id FROM signups
 			              WHERE event_id = $1::uuid AND status = 'waitlisted'
-			              ORDER BY submitted_at, id
+			              ORDER BY submitted_at, seq
 			              LIMIT 1)
 			RETURNING name, email`, ev.id, now).Scan(&name, &addr)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -252,7 +252,7 @@ func waitlistPosition(ctx context.Context, tx pgx.Tx, signupID string) (*int, er
 	var pos int
 	err := tx.QueryRow(ctx, `
 		SELECT position FROM (
-			SELECT id, row_number() OVER (ORDER BY submitted_at, id) AS position
+			SELECT id, row_number() OVER (ORDER BY submitted_at, seq) AS position
 			  FROM signups
 			 WHERE event_id = (SELECT event_id FROM signups WHERE id = $1::uuid)
 			   AND status = 'waitlisted'
