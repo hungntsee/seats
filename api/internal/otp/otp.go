@@ -10,8 +10,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"fmt"
+	"math/big"
 	"time"
 )
+
+// bigMillion bounds Generate to six digits (000000-999999).
+var bigMillion = big.NewInt(1_000_000)
 
 // Purpose separates a signup code from a cancel code: one cannot be used for
 // the other.
