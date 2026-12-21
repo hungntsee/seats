@@ -409,7 +409,7 @@ by running the thing, not by reading it.
   keep guessing for ever, and nothing in the response looked wrong.
 - What I did instead: marked the domain errors that carry state as committing,
   and made the transaction wrapper commit, send the mail, and only then return
-  them (`391a8d6`).
+  them (`487c8b2`).
 
 ### 2. Waitlist order fell back to a random UUID
 - What it produced: waitlist position and promotion ordered by
@@ -419,7 +419,7 @@ by running the thing, not by reading it.
   random, so "first to click" was not actually guaranteed. The concurrency test
   caught it.
 - What I did instead: added a `seq bigserial` to `signups`, ordered by
-  `submitted_at, seq`, and changed the index to match (`8d8c294`).
+  `submitted_at, seq`, and changed the index to match (`dfa053d`).
 
 ### 3. The web container proxied `/api` to itself
 - What it produced: `API_ORIGIN` handed to the web container as a runtime
@@ -430,7 +430,7 @@ by running the thing, not by reading it.
   clean machine — the one thing the brief actually asks to work.
 - What I did instead: made `API_ORIGIN` a build argument in `web/Dockerfile` and
   in compose, and checked the baked destination in `.next/routes-manifest.json`
-  rather than assuming (`1a18172`).
+  rather than assuming (`a0a9f99`).
 
 ### What I did not take on trust
 - I ran `docker compose up` from an empty volume and went through the whole
@@ -440,7 +440,7 @@ by running the thing, not by reading it.
 - Two things only showed up there: the API image pinned `golang:1.24` while
   `go.mod` asks for 1.25, so the image did not build at all, and `make explain`
   pointed at a package the test is not in, so it had been silently testing
-  nothing (both fixed in `15c1a20`).
+  nothing (both fixed in `627d5da`).
 - I read the `EXPLAIN (ANALYZE, BUFFERS)` output myself instead of trusting that
   the index was used: index scan, 4 shared buffer hits, 0.027 ms over 10,000
   signups.
