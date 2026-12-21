@@ -12,6 +12,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # proxies it to the api container. On Vercel this is the API's own host.
 ARG NEXT_PUBLIC_API_BASE_URL=""
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# Where that proxy points. Next resolves rewrites during the build and writes
+# them into the routes manifest, so this has to be set here and not at run
+# time: as a runtime variable it would silently stay at the default and the
+# web container would proxy /api to itself.
+ARG API_ORIGIN="http://api:8080"
+ENV API_ORIGIN=$API_ORIGIN
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

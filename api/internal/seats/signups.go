@@ -355,7 +355,10 @@ func (s *Service) latestCode(ctx context.Context, tx pgx.Tx, signupID string, pu
 		SELECT id::text, code_hash, expires_at, attempts, sent_at, consumed_at
 		  FROM otp_codes
 		 WHERE signup_id = $1::uuid AND purpose = $2
-		 ORDER BY sent_at DESC, id
+		 -- The live code first: two codes issued inside the same clock tick
+		 -- would otherwise be ordered by a random uuid, and the newest code
+		 -- could lose to the one it just replaced.
+		 ORDER BY (consumed_at IS NULL) DESC, sent_at DESC, id DESC
 		 LIMIT 1`, signupID, string(purpose)).
 		Scan(&codeID, &c.Hash, &c.ExpiresAt, &c.Attempts, &c.SentAt, &c.ConsumedAt)
 	if errors.Is(err, pgx.ErrNoRows) {

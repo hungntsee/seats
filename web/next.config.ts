@@ -6,6 +6,9 @@ import type { NextConfig } from "next";
 //
 // On Vercel the API is on another host, so NEXT_PUBLIC_API_BASE_URL is set at
 // build time and the browser calls it directly; the API allows that one origin.
+// Read when `next build` runs, not per request: Next resolves rewrites during
+// the build and writes them into the routes manifest. In docker compose it is
+// a build arg for that reason.
 const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
